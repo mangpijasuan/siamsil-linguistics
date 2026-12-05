@@ -1,12 +1,12 @@
 // Reading preferences: browser-local, non-sensitive settings for the Bible reader.
 
 export type DisplayMode = "both" | "primary" | "secondary";
-export type ReadingTheme = "light" | "sepia" | "dark";
+export type ReadingTheme = "light" | "dark";
 export type Typeface = "sans" | "serif";
 
 export type ReadingPreferences = {
   mode: DisplayMode;
-  theme: ReadingTheme | "system";
+  theme: "system"; // Legacy storage field; appearance now follows the application.
   fontSize: number;
   lineHeight: number;
   typeface: Typeface;
@@ -25,7 +25,6 @@ export const DEFAULT_PREFERENCES: ReadingPreferences = {
 };
 
 const MODES: DisplayMode[] = ["both", "primary", "secondary"];
-const THEMES: Array<ReadingPreferences["theme"]> = ["system", "light", "sepia", "dark"];
 const TYPEFACES: Typeface[] = ["sans", "serif"];
 
 function clamp(value: number, min: number, max: number) {
@@ -48,7 +47,7 @@ export function normalizePreferences(raw: unknown): ReadingPreferences {
     : DEFAULT_PREFERENCES.lineHeight;
   return {
     mode: MODES.includes(value.mode as DisplayMode) ? (value.mode as DisplayMode) : DEFAULT_PREFERENCES.mode,
-    theme: THEMES.includes(value.theme as ReadingPreferences["theme"]) ? (value.theme as ReadingPreferences["theme"]) : DEFAULT_PREFERENCES.theme,
+    theme: DEFAULT_PREFERENCES.theme,
     fontSize,
     lineHeight,
     typeface: TYPEFACES.includes(value.typeface as Typeface) ? (value.typeface as Typeface) : DEFAULT_PREFERENCES.typeface,
@@ -63,10 +62,9 @@ export function stepLineHeight(current: number, direction: 1 | -1) {
   return clamp(round1(current + direction * LINE_HEIGHT.step), LINE_HEIGHT.min, LINE_HEIGHT.max);
 }
 
-/** The theme actually shown: "system" follows the application appearance (Light, Dark or System), as set in <html data-app-theme>. */
-export function resolveTheme(theme: ReadingPreferences["theme"], prefersDark: boolean): ReadingTheme {
-  if (theme === "system") return prefersDark ? "dark" : "light";
-  return theme;
+/** Follow the app appearance, with standard light as the fallback. */
+export function resolveTheme(appTheme: string | null | undefined): ReadingTheme {
+  return appTheme === "dark" ? "dark" : "light";
 }
 
 /**
@@ -74,8 +72,8 @@ export function resolveTheme(theme: ReadingPreferences["theme"], prefersDark: bo
  * It only reads localStorage and sets data attributes and CSS variables on <html>.
  */
 export const PREFERENCES_BOOT_SCRIPT = `(function(){try{var d=${JSON.stringify(DEFAULT_PREFERENCES)};var s={};try{s=JSON.parse(localStorage.getItem(${JSON.stringify(PREFERENCES_KEY)})||"{}")||{}}catch(e){}
-var a=document.documentElement.getAttribute("data-app-theme");var t=["light","sepia","dark"].indexOf(s.theme)>=0?s.theme:(a?a:(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));
+var a=document.documentElement.getAttribute("data-app-theme");var t=a==="dark"?"dark":"light";
 var f=typeof s.fontSize==="number"?Math.min(24,Math.max(14,Math.round(s.fontSize))):d.fontSize;
-var l=typeof s.lineHeight==="number"?Math.min(2.1,Math.max(1.4,s.lineHeight)):d.lineHeight;var y=s.typeface==="sans"?"sans":d.typeface;
+var l=typeof s.lineHeight==="number"?Math.min(2.1,Math.max(1.4,s.lineHeight)):d.lineHeight;var y=s.typeface==="serif"?"serif":d.typeface;
 var h=document.documentElement;h.setAttribute("data-bible-theme",t);h.setAttribute("data-bible-face",y);
 h.style.setProperty("--sb-font-size",f+"px");h.style.setProperty("--sb-line-height",String(l));}catch(e){}})();`;
