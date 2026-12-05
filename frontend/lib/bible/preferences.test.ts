@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULT_PREFERENCES, normalizePreferences, resolveTheme, stepFontSize, stepLineHeight } from "./preferences.ts";
+import { DEFAULT_PREFERENCES, normalizePreferences, PREFERENCES_BOOT_SCRIPT, resolveTheme, stepFontSize, stepLineHeight } from "./preferences.ts";
+import { runInNewContext } from "node:vm";
 
 test("missing or broken stored preferences fall back to defaults", () => {
   assert.deepEqual(normalizePreferences(null), DEFAULT_PREFERENCES);
@@ -29,13 +30,26 @@ test("line-height steps do not drift", () => {
   assert.equal(stepLineHeight(2.1, 1), 2.1);
 });
 
-test("valid choices are kept", () => {
+test("valid reading choices are kept except legacy appearance overrides", () => {
   const prefs = normalizePreferences({ mode: "secondary", theme: "sepia", fontSize: 20, lineHeight: 1.9, typeface: "serif" });
-  assert.deepEqual(prefs, { mode: "secondary", theme: "sepia", fontSize: 20, lineHeight: 1.9, typeface: "serif" });
+  assert.deepEqual(prefs, { mode: "secondary", theme: "system", fontSize: 20, lineHeight: 1.9, typeface: "serif" });
 });
 
-test("the system theme follows the device", () => {
-  assert.equal(resolveTheme("system", true), "dark");
-  assert.equal(resolveTheme("system", false), "light");
-  assert.equal(resolveTheme("sepia", true), "sepia");
+test("the reader follows application appearance and defaults to light", () => {
+  assert.equal(resolveTheme(null), "light");
+  assert.equal(resolveTheme("system"), "light");
+  assert.equal(resolveTheme("dark"), "dark");
+  assert.equal(resolveTheme("light"), "light");
+});
+
+test("first paint ignores legacy reader theme and preserves typography", () => {
+  for (const appTheme of [null, "light", "dark"]) {
+    const attrs = new Map<string, string>();
+    runInNewContext(PREFERENCES_BOOT_SCRIPT, {
+      document: { documentElement: { getAttribute: () => appTheme, setAttribute: (key: string, value: string) => attrs.set(key, value), style: { setProperty: () => {} } } },
+      localStorage: { getItem: () => JSON.stringify({ theme: "sepia", typeface: "serif" }) },
+    });
+    assert.equal(attrs.get("data-bible-theme"), appTheme === "dark" ? "dark" : "light");
+    assert.equal(attrs.get("data-bible-face"), "serif");
+  }
 });

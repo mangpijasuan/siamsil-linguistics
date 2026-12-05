@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { adjacentChapters, alignVerses, bibleHref, chooseCompanion, filterBooks, formatReference, NO_COMPARE, readingMode, readingModeTargets } from "./references.ts";
+import { adjacentChapters, alignVerses, bibleHref, chooseCompanion, companionForPrimaryChange, filterBooks, formatReference, NO_COMPARE, readingMode, readingModeTargets } from "./references.ts";
+
+test("switching primary keeps single reading or swaps an existing parallel pair", () => {
+  assert.equal(companionForPrimaryChange("tdb", undefined, "web"), NO_COMPARE);
+  assert.equal(companionForPrimaryChange("tdb", "web", "web"), "tdb");
+  assert.equal(companionForPrimaryChange("tdb", "web", "tb77"), "web");
+  assert.equal(companionForPrimaryChange("tdb", "web", "tdb"), "web");
+  assert.equal(companionForPrimaryChange("tdb", "tdb", "tdb"), NO_COMPARE);
+});
 
 const books = [
   { book_id: 1, code: "GEN", name: "Genesis", name_local: "Piancilna", chapters: [1, 2, 3] },

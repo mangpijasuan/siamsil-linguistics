@@ -58,8 +58,10 @@ export default function ReadingSettings({ prefs, update, onClose, displayModes, 
         </div>
         <p className="sb-muted">The version selection is saved in this page’s link and stays the same after a refresh.</p>
       </fieldset>
-      <Choice name="sb-theme" legend="Theme" value={prefs.theme} onChange={(theme) => update({ theme })}
-        options={[{ value: "system", label: "Device" }, { value: "light", label: "Light" }, { value: "sepia", label: "Sepia" }, { value: "dark", label: "Dark" }]} />
+      <div className="sb-fieldset">
+        <h3 className="sb-group-title">Appearance</h3>
+        <p className="sb-muted">The reader follows your <Link href="/workspace#ws-appearance" onClick={onClose}>Workspace appearance settings</Link>.</p>
+      </div>
 
       <div className="sb-fieldset">
         <span className="sb-group-title" id="sb-size-label">Text size</span>

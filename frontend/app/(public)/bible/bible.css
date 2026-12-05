@@ -1,5 +1,5 @@
 /* Siamsil Bible reader. Scoped to .sb-* so other routes are untouched.
-   Theme and type come from device preferences; visible versions come from the URL. */
+   Theme follows application appearance; typography is browser-local. Visible versions come from the URL. */
 
 .sb-root {
   --sb-navy: #102746;
@@ -493,6 +493,47 @@ html[data-bible-theme="dark"] .sb-sheet .sb-chapter.is-current { background: #d8
 .sb-version-name { flex: 1; display: grid; }
 .sb-version-lang { font-size: 13px; font-weight: 500; color: #64748b; }
 .sb-check { color: #8a6420; font-weight: 800; }
+
+/* Reference pickers: keep the page gutter stable during scroll lock. */
+html:has(.sb-root) { scrollbar-gutter: stable; }
+.sb-sheet { max-height: 88dvh; max-width: 100%; }
+@media (min-width: 768px) { .sb-sheet { max-height: 84dvh; } }
+.sb-sheet-body { min-height: 0; overscroll-behavior: contain; }
+.sb-book-search-wrap { position: relative; }
+.sb-book-search-wrap .sb-input { padding-right: 46px; }
+.sb-book-search::-webkit-search-cancel-button { appearance: none; }
+.sb-book-search-clear { position: absolute; inset-inline-end: 4px; top: 3px; width: 40px; height: 40px; display: grid; place-items: center; background: transparent; color: inherit; border: 0; border-radius: 8px; cursor: pointer; }
+.sb-picker-hint, .sb-book-count, .sb-version-rights { font-size: 12px; font-weight: 500; color: var(--sb-muted, #64748b); }
+.sb-picker-hint { margin: 8px 0; }
+.sb-book { align-items: center; border: 1px solid transparent; }
+.sb-book-label { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
+.sb-book-count { flex: none; white-space: nowrap; }
+.sb-book-chevron { flex: none; display: grid; transition: transform .15s; }
+.sb-book[aria-expanded="true"] { border-color: #D4AF37; }
+.sb-book[aria-expanded="true"] .sb-book-chevron { transform: rotate(180deg); }
+.sb-chapter { border: 1px solid var(--sb-border, #d9e1ec); }
+.sb-chapter.is-current { background: #183153; border-color: #D4AF37; }
+.sb-sheet :is(.sb-book, .sb-chapter, .sb-version, .sb-book-search-clear):focus-visible { outline: 2px solid #D4AF37; outline-offset: 2px; }
+.sb-version-summary { background: var(--sb-surface, #f1f4f9); border: 1px solid var(--sb-border, #d9e1ec); border-inline-start: 3px solid #D4AF37; border-radius: 8px; padding: 12px; font-size: 14px; }
+.sb-version { border: 1px solid transparent; align-items: flex-start; }
+.sb-version.is-current { border-color: #D4AF37; background: rgba(212,175,55,.08); }
+.sb-version-name { min-width: 0; overflow-wrap: anywhere; gap: 3px; }
+.sb-version-rights { line-height: 1.4; }
+.sb-version-status { max-width: 78px; font-size: 11px; font-weight: 700; color: inherit; text-align: right; }
+.sb-version.is-unavailable { cursor: default; background: transparent; border-color: var(--sb-border, #d9e1ec); }
+html[data-bible-theme="dark"] .sb-sheet :is(.sb-book-en,.sb-version-lang,.sb-version-rights,.sb-picker-hint,.sb-book-count,.sb-muted) { color: #b6c5d9; }
+html[data-bible-theme="dark"] .sb-sheet .sb-version:hover:not(.is-unavailable) { background: #1D3A63; }
+html[data-bible-theme="dark"] .sb-sheet .sb-check { color: #D4AF37; }
+@media (min-width: 1024px) {
+  html body:has(.sb-root) .shell-topbar .shell-topbar-search { right: calc(var(--st-gutter) + 180px) !important; width: min(300px, max(150px, calc(100vw - 810px))) !important; }
+  body:has(.sb-root) .shell-account-actions { flex-shrink: 0; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  html body:has(.sb-root) .shell-topbar .shell-topbar-search { display: none !important; }
+}
+@media (max-width: 390px) {
+  body:has(.sb-root) .shell-topbar .brand-wordmark { --wm-h: 27px; }
+}
 
 .sb-fieldset { border: 0; margin: 0; padding: 0; }
 .sb-segments { display: flex; flex-wrap: wrap; gap: 8px; }
