@@ -2,7 +2,7 @@
 .dict-root .dict-direction-note { font-size: 12px; line-height: 1.5; color: #d5e1ef; margin: 5px auto 12px; }
 .dict-root .dict-langs { min-height: 44px; padding: 5px 12px; gap: 10px; align-items: center; border: 1px solid #607898; border-radius: 10px; color: #d5e1ef; }
 .dict-root .dict-langs .dict-active-language { color: #fff; font-weight: 700; }
-.dict-root .dict-langs .dict-swap-icon { display: grid; place-items: center; min-width: 34px; min-height: 34px; color: #f4ce65; background: #1D3A63; border-radius: 8px; }
+.dict-root .dict-langs .dict-swap-icon { display: grid; place-items: center; min-width: 34px; min-height: 34px; color: #f4ce65; background: var(--ds-surface-2); border-radius: 8px; }
 .dict-root .dict-langs:hover { border-color: #D4AF37; }
 .dict-root .dict-search-form { min-height: 52px; }
 .dict-root .dict-primary-submit { background: #D4AF37; color: #183153; padding: 8px 15px; font-size: 13px; font-weight: 700; min-height: 40px; border-radius: 8px; flex: none; cursor: pointer; }
@@ -76,7 +76,7 @@ html[data-app-theme="dark"] .dict-root .dict-review-badge { background: #443217;
   .dict-root .dict-alpha-strip-mobile { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; position: sticky; top: 0; z-index: 2; padding: 8px 12px; overflow: visible; background: var(--ds-surface); border-bottom: 1px solid var(--ds-line); }
   .dict-root .dict-alpha-bar .alpha-chip { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; padding: 0 6px; border-radius: 8px; font-size: 13px; color: var(--ds-ink); }
   .dict-root .dict-alpha-bar .alpha-chip.active { background: #183153; border-color: #183153; color: #fff; }
-  html[data-app-theme="dark"] .dict-root .dict-alpha-bar .alpha-chip.active { background: #1D3A63; border-color: #D4AF37; }
+  html[data-app-theme="dark"] .dict-root .dict-alpha-bar .alpha-chip.active { background: var(--ds-surface-2); border-color: #D4AF37; }
   .dict-root .dict-alpha-bar .dict-letter-unavailable { color: var(--ds-ink-3); opacity: .6; }
 }
 
