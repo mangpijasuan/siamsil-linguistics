@@ -31,7 +31,7 @@ export default function PublicHeader({ pathname }: { pathname: string }) {
   return <header ref={root} className="public-header literature-header" onKeyDown={event => {
     if (event.key === "Escape" && open) { (open === "products" ? productButton : resourceButton).current?.focus(); setOpen(null); }
   }}>
-    <Link href="/" aria-label="Siamsil Literature home" className="public-brand" onClick={() => setOpen(null)}><BrandWordmark /><span className="public-division">Literature</span></Link>
+    <Link href="/" aria-label="Siamsil Literature home" className="public-brand" onClick={() => setOpen(null)}><BrandWordmark /></Link>
     <nav className="literature-nav" aria-label="Public navigation" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(null); }}>
       {dropdown("products", "Products", [...PRODUCT_LINKS, { label: "All products", href: "/products" }])}
       <Link href="/bookstore" aria-current={pathname === "/bookstore" ? "page" : undefined} onClick={() => setOpen(null)}>Bookstore</Link>

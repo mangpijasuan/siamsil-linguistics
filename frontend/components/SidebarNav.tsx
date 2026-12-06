@@ -207,7 +207,7 @@ export default function SidebarNav({ children }: { children: ReactNode }) {
             <MenuIcon />
           </button>
 
-          <Link href="/" className="shell-brand shell-brand-mobile" aria-label="Siamsil home">
+          <Link href="/" className="shell-brand shell-brand-mobile" aria-label="Siamsil Literature home">
             <BrandWordmark />
           </Link>
 

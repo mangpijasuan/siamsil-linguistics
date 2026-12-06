@@ -174,12 +174,13 @@ html body .sr-home .sr-more { color: var(--ds-gold-ink); }
 .citizenship-learning-copy span { color: #fff; }
 .tr-submit:disabled { background: var(--ds-surface-2); color: var(--ds-ink-3) !important; opacity: 1; }
 
-/* ── Monochrome vector lockup ── */
-.brand-wordmark { --wm-h: 40px; display: block; height: var(--wm-h); width: auto; flex: none; }
-.brand-lockup { display: inline-flex; align-items: center; flex: none; }
-.public-brand .brand-wordmark { --wm-h: 38px; }
-@media (max-width: 767px) { .brand-wordmark, .public-brand .brand-wordmark { --wm-h: 32px; } }
-html[data-app-theme="dark"] .wm-light-only, html:not([data-app-theme="dark"]) .wm-dark-only { display: none; }
+/* ── Literature division lockup ── */
+.literature-lockup { --literature-emblem-size: 24px; --literature-type-size: 31px; display: inline-flex; align-items: center; gap: 13px; flex: none; white-space: nowrap; color: #183153; }
+.literature-lockup .literature-emblem { display: block; width: var(--literature-emblem-size); height: var(--literature-emblem-size); flex: none; object-fit: contain; }
+.literature-lockup .literature-wordmark { display: block; font-family: var(--font-playfair), Georgia, serif; font-size: var(--literature-type-size); font-weight: 600; line-height: 1.15; letter-spacing: -.035em; }
+.literature-lockup-white, html[data-app-theme="dark"] .literature-lockup-auto { color: #fff; }
+.literature-lockup-white .literature-emblem, html[data-app-theme="dark"] .literature-lockup-auto .literature-emblem { filter: brightness(0) invert(1); }
+@media (max-width: 767px) { .literature-lockup { --literature-emblem-size: 20px; --literature-type-size: 25px; gap: 10px; } }
 
 /* ── Tap targets: standalone links and the search clear button are at least 32px tall ── */
 .public-header nav a, html body .sr-home .sr-panel-head a, html body .sr-home .sr-more { display: inline-flex; align-items: center; min-height: 32px; }
@@ -238,17 +239,15 @@ html body input[type="search"]:not(:is(.dict-search-form,.shell-topbar-search,.s
 }
 @media (max-width: 767px) {
   .public-header { gap: 12px; padding: 12px 14px; }
-  .public-brand .brand-wordmark { --wm-h: 32px; }
   .public-actions { gap: 6px; }
   .public-signin, .public-header .public-start { padding: 6px 10px; min-height: 36px; font-size: 12px; }
   .public-header nav { justify-content: space-between; gap: 8px; }
-  .shell-topbar .brand-wordmark { --wm-h: 32px; }
   body .bottom-nav .nav-label { font-size: 10px; letter-spacing: -.025em; }
 }
 .account-availability { margin: clamp(24px, 6vw, 80px) auto; max-width: 560px; padding: clamp(22px, 5vw, 40px); background: var(--ds-surface); border: 1px solid var(--ds-line); border-radius: 16px; color: var(--ds-ink); }
 .account-availability h1 { font-size: 32px; font-weight: 700; margin: 8px 0 12px; }
 @media (max-width: 390px) {
-  .public-brand .brand-wordmark, .shell-topbar .brand-wordmark { --wm-h: 27px; }
+  .public-brand .literature-lockup, .shell-topbar .literature-lockup { --literature-emblem-size: 18px; --literature-type-size: 23px; gap: 8px; }
 }
 .account-availability p { line-height: 1.65; color: var(--ds-ink-2); }
 .account-availability .account-eyebrow { color: var(--ds-gold-ink); font-size: 12px; font-weight: 700; letter-spacing: .12em; }

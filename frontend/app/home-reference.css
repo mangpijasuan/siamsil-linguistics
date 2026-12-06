@@ -52,7 +52,7 @@ html body .sr-home .sr-content { padding-bottom: clamp(26px,5vw,58px); }
 .sr-home .sr-footer { background: #183153; color: #fff; border-top: 3px solid #D4AF37; }
 .sr-home .sr-footer-inner { max-width: 1440px; margin: auto; padding: clamp(24px,4vw,48px) var(--st-gutter) 0; }
 .sr-home .sr-footer-grid { display: grid; grid-template-columns: minmax(0,1.6fr) repeat(3,minmax(0,1fr)); gap: clamp(20px,3vw,44px); }
-.sr-home .sr-footer-brand .brand-wordmark { --wm-h: 40px; max-width: 100%; object-fit: contain; object-position: left; }
+.sr-home .sr-footer-brand .literature-lockup { --literature-type-size: 30px; --literature-emblem-size: 23px; }
 .sr-home .sr-footer-brand p { margin: 12px 0 0; color: #d5e1ef; font-size: 13px; line-height: 1.6; max-width: 390px; }
 .sr-home .sr-footer-language span { font-weight: 650; color: #fff; }
 .sr-home .sr-footer-language code { padding: 2px 6px; background: #0B1626; color: #fff; border-radius: 4px; }
