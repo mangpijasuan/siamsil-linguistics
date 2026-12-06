@@ -23,20 +23,23 @@
   color-scheme: light;
 }
 html[data-app-theme="dark"] {
-  --ds-midnight: #0B1626;
-  --ds-bg: #0B1626;
-  --ds-surface: #132640;
-  --ds-surface-2: #1D3A63;
-  --ds-ink: #eef3fb;
-  --ds-ink-2: #c3cfe0;
-  --ds-ink-3: #a3b2c7;
-  --ds-line: #2a3d5a;
-  --ds-link: #8fb8ec;
-  --ds-focus: #f4ce65;
-  --ds-gold-ink: #f4ce65;
+  /* Institutional neutral palette: no blue tint. French navy only marks badges and pills; gold marks actions, active states and focus. */
+  --ds-midnight: #16181C;   /* header, rail and drawer surface */
+  --ds-bg: #111214;         /* primary canvas */
+  --ds-surface: #1C1F24;    /* cards, inputs, panels */
+  --ds-surface-2: #23272D;  /* raised or hovered surface inside a card */
+  --ds-ink: #F3F4F6;
+  --ds-ink-2: #A1A7B3;
+  --ds-ink-3: #6E7582;
+  --ds-line: rgba(255, 255, 255, 0.09);
+  --ds-line-strong: rgba(255, 255, 255, 0.18);
+  --ds-badge-bg: #183153;
+  --ds-badge-ink: #F3F4F6;
+  --ds-link: #D4AF37;
+  --ds-focus: #D4AF37;
+  --ds-gold-ink: #D4AF37;
   color-scheme: dark;
 }
-
 /* Map every legacy token onto the system tokens, so rules written against them follow the appearance. */
 html:root {
   --bg: var(--ds-bg); --cream: var(--ds-bg); --surface: var(--ds-surface); --white: #ffffff;
@@ -191,7 +194,7 @@ html body .sr-home .sr-note { color: var(--ds-ink-2); }
 .public-landing .sr-hero .sr-search { color-scheme: light; }
 .public-landing .sr-hero .sr-search input::placeholder { color: #55657d; }
 .public-landing .sr-hero .sr-chip { min-height: 36px; display: inline-flex; align-items: center; border-color: #8191a8; }
-.public-landing .sr-hero .sr-chip:hover { background: #1D3A63; }
+.public-landing .sr-hero .sr-chip:hover { background: var(--ds-surface-2); }
 html body .sr-home .sr-features { grid-template-columns: repeat(3,minmax(0,1fr)); max-width: 1080px; gap: 14px; }
 html body .sr-home .sr-feature { display: grid; grid-template-columns: 56px minmax(0,1fr); grid-template-rows: auto 1fr; column-gap: 16px; row-gap: 5px; padding: 20px; min-height: 126px; align-items: start; }
 .sr-home .sr-feature-icon { grid-row: 1 / span 2; width: 56px; height: 56px; border-radius: 12px; background: var(--ds-surface-2); color: var(--ds-link); }
@@ -319,3 +322,10 @@ body .desktop-sidebar:not(.collapsed) .side-panel-nav { overflow-y: auto; min-he
 @media (max-height: 680px) and (min-width: 1024px) {
   body .desktop-sidebar:not(.collapsed) .side-panel-nav .side-panel-account .side-panel-group-title { display: none; }
 }
+
+/* ── Dark appearance: neutral surfaces, French navy badges, gold highlights ── */
+html[data-app-theme="dark"] .sr-hero, html[data-app-theme="dark"] .public-landing .sr-hero, html[data-app-theme="dark"] .literature-page-hero { background: var(--ds-midnight) !important; background-image: none !important; }
+html[data-app-theme="dark"] :is(.sr-status, .tr-chip, .tr-chip-unverified, .tr-chip-experimental, .sr-trust-index) { background: var(--ds-badge-bg); color: var(--ds-badge-ink); border-color: var(--ds-line-strong); }
+html[data-app-theme="dark"] :is(.sr-feature, .sr-resource-rail a, .sr-panel, .sr-daily-meta):hover { border-color: var(--ds-line-strong); }
+html[data-app-theme="dark"] .sr-home .sr-reference-top { margin-top: 28px; }
+.sr-home .sr-reference-top + .sr-section-title { margin-top: 36px; }

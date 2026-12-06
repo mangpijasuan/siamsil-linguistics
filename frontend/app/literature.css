@@ -10,7 +10,7 @@ html body:has(.public-landing) { padding-bottom: 0; }
 .public-dropdown-list { position: absolute; top: calc(100% + 6px); left: 0; min-width: 210px; max-width: calc(100vw - 30px); background: #183153; border: 1px solid #60728e; box-shadow: 0 12px 24px #07142650; padding: 6px; border-radius: 10px; list-style: none; margin: 0; }
 .public-dropdown-list[hidden] { display: none !important; }
 .literature-header .public-dropdown-list a { display: flex; padding: 8px 12px; border-radius: 6px; min-height: 44px; white-space: normal; }
-.literature-header .public-dropdown-list a:hover { background: #1D3A63; }
+.literature-header .public-dropdown-list a:hover { background: var(--ds-surface-2); }
 @media(max-width: 1200px) { .literature-header .literature-nav { order: 3; width: 100%; justify-content: center; } }
 @media(max-width: 580px) { .literature-header .literature-nav { justify-content: space-between; gap: 4px; font-size: 12px; } .literature-header .public-dropdown:last-of-type .public-dropdown-list { left: auto; right: 0; } }
 @media(max-width: 350px) { .literature-header .literature-nav { justify-content: flex-start; gap: 10px; } }

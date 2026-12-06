@@ -108,6 +108,10 @@ export default async function Home() {
       </div>
     </section>
     <div className="sr-content">
+      <div className="sr-reference-grid sr-reference-top">
+        <VersePanel verse={verse} />
+        <WordPanel word={word} />
+      </div>
       <h2 id="free-tools" className="sr-section-title font-playfair">Explore Siamsil Literature</h2>
       <p className="sr-trust-line">Sources identified where available · Unreviewed translations labelled · <Link href="/resources">Explore our sources</Link></p>
       <nav className="sr-features" aria-label="Explore Siamsil">
@@ -120,10 +124,6 @@ export default async function Home() {
       </nav>
       <PublishingPreview />
       {stats.length > 0 && <dl className="sr-metrics">{stats.map(stat => <div className="sr-metric" key={stat.label}><span className="sr-metric-icon"><StatIcon kind={STAT_KINDS[stat.label]} /></span><div><dd><strong>{compact(stat.value)}</strong></dd><dt><span>{stat.label}</span></dt></div></div>)}<div className="sr-metric"><span className="sr-metric-icon"><StatIcon kind="global" /></span><div><dd><strong>Global</strong></dd><dt><span>For the Zomi community worldwide</span></dt></div></div></dl>}
-      <div className="sr-reference-grid">
-        <VersePanel verse={verse} />
-        <WordPanel word={word} />
-      </div>
       <section className="sr-reference-resources" aria-labelledby="sr-resources-heading">
         <div className="sr-reference-section-heading"><div><p className="sr-reference-kicker">REFERENCE COLLECTION</p><h2 id="sr-resources-heading">Featured Resources</h2></div><Link href="/resources">Explore sources <IconArrow size={16} /></Link></div>
         <ul className="sr-resource-rail">{RESOURCES.map(({href,title,note,Icon}) => <li key={href}><Link href={href}><span className="sr-rail-icon" aria-hidden="true"><Icon size={22} /></span><span className="sr-rail-copy"><strong>{title}</strong><small>{note}</small></span><IconArrow className="sr-rail-arrow" size={16} /></Link></li>)}</ul>
