@@ -3,16 +3,17 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import BrandWordmark from "@/components/BrandWordmark";
+import PublicHeader from "@/components/PublicHeader";
+import { isWebsiteRoute } from "@/lib/literature";
 import { usePathname } from "next/navigation";
 import {
   IconAI,
   IconAcademic,
   IconBook,
   IconCross,
-  IconHelp,
   IconHome,
-  IconInfo,
   IconLibrary,
+  IconMusic,
   IconResources,
   IconSearch,
   IconTranslate,
@@ -23,49 +24,48 @@ type NavTab = {
   href: string;
   Icon: typeof IconHome;
   /** The glyph cut from the design sheet (public/theme/nav-<glyph>.png). */
-  glyph: string;
+  glyph?: string;
   label: string;
   short: string;
   hint: string;
   /** A static page outside the Next.js app: opened with a plain link so the browser loads it normally. */
   plain?: boolean;
+  /** A small tag after the label, for example where the data is kept. */
+  badge?: string;
 };
 
 const NAV_GROUPS: Array<{ title: string; tabs: NavTab[] }> = [
   {
-    title: "Language",
+    title: "",
+    tabs: [{ href: "/", Icon: IconHome, glyph: "home", label: "Home", short: "Home", hint: "Your Zomi library" }],
+  },
+  {
+    title: "Language Tools",
     tabs: [
-      { href: "/", Icon: IconHome, glyph: "home", label: "Home", short: "Home", hint: "Your Zomi library" },
       { href: "/zomidictionary", Icon: IconBook, glyph: "dictionary", label: "Dictionary", short: "Dictionary", hint: "Zomi–English" },
       { href: "/zomitranslate", Icon: IconTranslate, glyph: "translate", label: "Translate", short: "Translate", hint: "Retrieve known pairs" },
+      { href: "/chat", Icon: IconAI, glyph: "ai", label: "SI Chat", short: "SI", hint: "Siamsil Intelligence — retrieval assistant" },
     ],
   },
   {
-    title: "Read",
+    title: "Scripture & Worship",
     tabs: [
       { href: "/bible", Icon: IconCross, glyph: "bible", label: "Bible", short: "Bible", hint: "Laisiangtho" },
-      { href: "/library", Icon: IconLibrary, glyph: "library", label: "Library", short: "Library", hint: "Books & archives" },
+      { href: "/church-manager/index.html", Icon: IconHome, glyph: "church", label: "Church Hub", short: "Church", hint: "People, giving & learning", plain: true },
+      { href: "/songs", Icon: IconMusic, label: "Songs", short: "Songs", hint: "Songs & Hymns · Zomi worship song reader" },
     ],
   },
   {
-    title: "Learn",
+    title: "Library & Publishing",
     tabs: [
+      { href: "/library", Icon: IconLibrary, glyph: "library", label: "Library", short: "Library", hint: "Books & archives" },
       { href: "/learning", Icon: IconAcademic, glyph: "learn", label: "Learn", short: "Learn", hint: "Grammar & phrases" },
-      { href: "/chat", Icon: IconAI, glyph: "ai", label: "Siamsil Intelligence", short: "SI", hint: "Retrieval assistant" },
+      { href: "/bookstore", Icon: IconBook, label: "Bookstore", short: "Books", hint: "In development" },
+      { href: "/publisher", Icon: IconResources, label: "Publisher", short: "Publisher", hint: "In development" },
     ],
   },
 ];
-const COMMUNITY_TABS: NavTab[] = [
-  { href: "/church-manager/index.html", Icon: IconHome, glyph: "church", label: "Church", short: "Church", hint: "People, giving & learning", plain: true },
-];
-const ABOUT_TABS: NavTab[] = [
-  { href: "/services", Icon: IconResources, glyph: "resources", label: "Services", short: "Services", hint: "Web, mobile & AI development" },
-  { href: "/products", Icon: IconLibrary, glyph: "library", label: "Products", short: "Products", hint: "Explore Siamsil apps" },
-  { href: "/resources", Icon: IconResources, glyph: "resources", label: "Resources", short: "Resources", hint: "Where our data comes from" },
-  { href: "/about", Icon: IconInfo, glyph: "about", label: "About", short: "About", hint: "What Siamsil is" },
-  { href: "/help", Icon: IconHelp, glyph: "help", label: "Help", short: "Help", hint: "Using Siamsil" },
-];
-const PROFILE_TAB: NavTab = { href: "/workspace", Icon: IconUser, glyph: "profile", label: "Workspace", short: "Workspace", hint: "Saved words, history & progress" };
+const PROFILE_TAB: NavTab = { href: "/workspace", Icon: IconUser, glyph: "profile", label: "Workspace", short: "Workspace", hint: "Local saved words, progress & appearance", badge: "Local" };
 
 const SIDEBAR_KEY = "siamsil-sidebar-collapsed";
 const DESKTOP_QUERY = "(min-width: 1024px)";
@@ -96,9 +96,10 @@ function NavLink({ tab, pathname, onNavigate }: { tab: NavTab; pathname: string;
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
     >
-      <span className="side-panel-icon"><span className="st-nav-glyph" style={{ ["--glyph" as string]: `url(/theme/nav-${tab.glyph}.png)` }} aria-hidden="true" /></span>
+      <span className="side-panel-icon">{tab.glyph ? <span className="st-nav-glyph" style={{ ["--glyph" as string]: `url(/theme/nav-${tab.glyph}.png)` }} aria-hidden="true" /> : <tab.Icon size={26} />}</span>
       <span className="side-panel-copy">
         <span className="side-panel-label">{tab.label}</span>
+        {tab.badge ? <span className="side-panel-badge">{tab.badge}</span> : null}
         <span className="side-panel-hint">{tab.hint}</span>
       </span>
       <span className="side-panel-short" aria-hidden="true">{tab.short}</span>
@@ -110,29 +111,20 @@ function Navigation({ pathname, onNavigate }: { pathname: string; onNavigate?: (
   return (
     <nav className="side-panel-nav" aria-label="Primary navigation">
       {NAV_GROUPS.map((group) => (
-        <div key={group.title} className="side-panel-group">
-          <div className="side-panel-group-title">{group.title}</div>
+        <div key={group.title || "home"} className="side-panel-group" role="group" aria-label={group.title || "Home"}>
+          {group.title ? <div className="side-panel-group-title" aria-hidden="true">{group.title}</div> : null}
           {group.tabs.map((tab) => (
             <NavLink key={tab.href} tab={tab} pathname={pathname} onNavigate={onNavigate} />
           ))}
         </div>
       ))}
-      <div className="side-panel-group">
-        <div className="side-panel-group-title">Community</div>
-        {COMMUNITY_TABS.map((tab) => (
-          <NavLink key={tab.href} tab={tab} pathname={pathname} onNavigate={onNavigate} />
-        ))}
-      </div>
-      <div className="side-panel-group side-panel-group-more">
-        {ABOUT_TABS.map((tab) => (
-          <NavLink key={tab.href} tab={tab} pathname={pathname} onNavigate={onNavigate} />
-        ))}
-      </div>
-      <div className="side-panel-group side-panel-group-end">
+      {/* Workspace and account stay pinned at the foot of the rail. */}
+      <div className="side-panel-account" role="group" aria-label="Workspace and account">
+        <div className="side-panel-group-title" aria-hidden="true">Workspace &amp; account</div>
         <NavLink tab={PROFILE_TAB} pathname={pathname} onNavigate={onNavigate} />
-        <div className="drawer-account-actions">
+        <div className="side-panel-account-actions">
           <Link href="/signin" onClick={onNavigate}>Sign in</Link>
-          <Link href="/signup" onClick={onNavigate}>Sign up</Link>
+          <Link href="/signup" className="side-panel-signup" onClick={onNavigate}>Sign up</Link>
         </div>
       </div>
     </nav>
@@ -142,7 +134,7 @@ function Navigation({ pathname, onNavigate }: { pathname: string; onNavigate?: (
 export default function SidebarNav({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const isPublicRoute = pathname === "/" || pathname === "/signin" || pathname === "/signup";
+  const isPublicRoute = isWebsiteRoute(pathname);
   // Reaching a public page (for example with the browser's back button) closes the drawer, so the page scrolls and
   // the drawer is not still open when the application layout returns. Adjusting state while rendering, not in an effect.
   const [seenPath, setSeenPath] = useState(pathname);
@@ -199,21 +191,7 @@ export default function SidebarNav({ children }: { children: ReactNode }) {
   if (isPublicRoute) {
     return (
       <div className="public-landing">
-        <header className="public-header">
-          <Link href="/" aria-label="Siamsil home" className="public-brand">
-            <BrandWordmark />
-          </Link>
-          <nav aria-label="Public navigation">
-            <Link href="/zomidictionary">Dictionary</Link>
-            <Link href="/zomitranslate">Translate</Link>
-            <Link href="/resources">Resources</Link>
-            <Link href="/about">About</Link>
-          </nav>
-          <div className="public-actions">
-            <Link className="public-signin" href="/signin">Sign in</Link>
-            <Link className="public-start" href="/signup">Sign up</Link>
-          </div>
-        </header>
+        <PublicHeader key={pathname} pathname={pathname} />
         <main>{children}</main>
       </div>
     );
@@ -234,17 +212,19 @@ export default function SidebarNav({ children }: { children: ReactNode }) {
             <MenuIcon />
           </button>
 
-          <Link href="/" className="shell-brand shell-brand-mobile" aria-label="Siamsil home">
+          <Link href="/" className="shell-brand shell-brand-mobile" aria-label="Siamsil Literature home">
             <BrandWordmark />
           </Link>
 
-          <form action="/zomidictionary" method="GET" className="shell-topbar-search" role="search">
-            <IconSearch size={17} />
-            <input name="q" type="search" placeholder="Search the dictionary…" aria-label="Search the dictionary" className="shell-topbar-search-input" />
-          </form>
-          <Link href="/zomidictionary" className="shell-topbar-search-btn" aria-label="Search the dictionary">
-            <IconSearch size={18} />
-          </Link>
+          {pathname === "/chat" ? null : pathname === "/zomidictionary" ? (
+            <button type="button" className="shell-topbar-search-btn" aria-label="Focus dictionary search" onClick={() => document.getElementById("dictionary-query")?.focus()}><IconSearch size={18} /></button>
+          ) : <>
+            <form action="/zomidictionary" method="GET" className="shell-topbar-search" role="search">
+              <IconSearch size={17} />
+              <input name="q" type="search" placeholder="Search the dictionary…" aria-label="Search the dictionary" className="shell-topbar-search-input" />
+            </form>
+            <Link href="/zomidictionary" className="shell-topbar-search-btn" aria-label="Search the dictionary"><IconSearch size={18} /></Link>
+          </>}
           <div className="shell-account-actions">
             <Link href="/signin">Sign in</Link>
             <Link href="/signup" className="shell-signup">Sign up</Link>

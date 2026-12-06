@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { IconHome, IconBook, IconCross, IconTranslate } from "./Icons";
+import { isWebsiteRoute } from "@/lib/literature";
 
 const TABS = [
   { href: "/", Icon: IconHome, label: "Home" },
@@ -10,7 +11,7 @@ const TABS = [
   { href: "/bible", Icon: IconCross, label: "Bible" },
 ];
 
-const MORE_PAGES = ["/services", "/products", "/church-manager", "/library", "/learning", "/chat", "/resources", "/about", "/help", "/workspace", "/profile"];
+const MORE_PAGES = ["/church-manager", "/library", "/songs", "/learning", "/chat", "/workspace", "/profile"];
 
 function MoreIcon() {
   return (
@@ -26,7 +27,7 @@ export default function BottomNav() {
   // so an unknown address (a 404) highlights nothing.
   const onMorePage = MORE_PAGES.some((href) => pathname.startsWith(href));
 
-  if (pathname === "/" || pathname === "/signin" || pathname === "/signup") return null;
+  if (isWebsiteRoute(pathname)) return null;
 
   return (
     <nav className="bottom-nav" aria-label="Main sections">

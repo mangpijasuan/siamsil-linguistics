@@ -1,166 +1,132 @@
 "use client";
 
-import { FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { askSiamsil, type AskResponse } from "@/lib/api";
-import { IconArrow, IconChat } from "@/components/Icons";
+import { IconArrow, IconBook, IconChat, IconCross, IconTranslate } from "@/components/Icons";
 import SpellingSuggestions from "@/components/SpellingSuggestions";
+import { cleanPrompt, conversationTitle, SI_PROMPT_LIMIT, sourceLabel } from "@/lib/si-chat";
+import "./si-chat.css";
 
-type Message = {
-  id: string;
-  role: "user" | "assistant";
-  text: string;
-  confidence?: string;
-  note?: string;
-  sources?: AskResponse["sources"];
-};
+type Message = { id: number; role: "user"; text: string } | { id: number; role: "assistant"; text: string; response: AskResponse };
+type Conversation = { id: number; title: string; messages: Message[]; error: boolean };
+const PROMPTS = [
+  { title: "Explore a word", prompt: "What does hope mean?", Icon: IconBook },
+  { title: "Find a translation", prompt: "Translate good morning", Icon: IconTranslate },
+  { title: "Read scripture", prompt: "Laisiangtho John 1", Icon: IconCross },
+];
 
-// What each answer was taken from, so the Zomi is always shown with where it came from.
-function sourceLabel(source: AskResponse["sources"][number]): string {
-  if (source.type === "bible") return [source.reference, source.source].filter(Boolean).join(" · ");
-  if (source.type === "dictionary") {
-    const status = source.verified ? "reviewed" : "unreviewed";
-    return [source.source ?? "Dictionary", status].join(" · ");
-  }
-  return source.label ?? "Machine-translated example (unverified)";
+function SiMark({ small = false }: { small?: boolean }) {
+  return <span className={`si-mark${small ? " si-mark-small" : ""}`} aria-hidden="true">SI</span>;
 }
 
 export default function ChatPage() {
-  const [messages, setMessages] = useState<Message[]>([]);
+  // Conversations remain in this mounted page only: no browser storage or account sync.
+  const [conversations, setConversations] = useState<Conversation[]>([{ id: 1, title: "New chat", messages: [], error: false }]);
+  const [activeId, setActiveId] = useState(1);
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const [copied, setCopied] = useState<number | null>(null);
+  const [copyError, setCopyError] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const sequence = useRef(1);
+  const inFlight = useRef(false);
+  const composer = useRef<HTMLTextAreaElement>(null);
+  const bottom = useRef<HTMLDivElement>(null);
+  const current = conversations.find(chat => chat.id === activeId)!;
+  const messages = current.messages;
+  const last = messages.at(-1);
 
-  async function handleSend(event: FormEvent) {
-    event.preventDefault();
-    const text = input.trim();
-    if (!text || pending) return;
-    const userMsg: Message = { id: `u${Date.now()}`, role: "user", text };
-    setMessages((prev) => [...prev, userMsg]);
-    setInput("");
-    setPending(true);
-    setError(null);
+  useEffect(() => {
+    if (messages.length) bottom.current?.scrollIntoView({ block: "end" });
+  }, [messages, pending]);
+
+  function updateConversation(id: number, update: (chat: Conversation) => Conversation) {
+    setConversations(previous => previous.map(chat => chat.id === id ? update(chat) : chat));
+  }
+
+  function newChat() {
+    if (inFlight.current) return;
+    if (!messages.length) { setInput(""); setHistoryOpen(false); composer.current?.focus(); return; }
+    const id = ++sequence.current;
+    setConversations(previous => [{ id, title: "New chat", messages: [], error: false }, ...previous].slice(0, 20));
+    setActiveId(id); setInput(""); setHistoryOpen(false); setCopied(null); setCopyError(false);
+    requestAnimationFrame(() => composer.current?.focus());
+  }
+
+  function openChat(id: number) {
+    if (inFlight.current) return;
+    setActiveId(id); setInput(""); setHistoryOpen(false); setCopied(null); setCopyError(false);
+  }
+
+  async function send(raw: string, retry = false) {
+    const text = cleanPrompt(raw);
+    if (!text || inFlight.current) return;
+    inFlight.current = true;
+    const id = activeId;
+    const userMessage: Message = { id: ++sequence.current, role: "user", text };
+    updateConversation(id, chat => ({ ...chat, error: false, title: chat.messages.length ? chat.title : conversationTitle(text), messages: retry ? chat.messages : [...chat.messages, userMessage] }));
+    if (!retry) setInput("");
+    setPending(true); setCopied(null); setCopyError(false);
     try {
-      const data = await askSiamsil(text);
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `a${Date.now()}`,
-          role: "assistant",
-          text: data.answer,
-          confidence: data.confidence,
-          note: data.note,
-          sources: data.sources,
-        },
-      ]);
+      // The existing endpoint handles one prompt at a time; prior prompts are not sent to the API.
+      const response = await askSiamsil(text);
+      const answer: Message = { id: ++sequence.current, role: "assistant", text: response.answer, response };
+      updateConversation(id, chat => ({ ...chat, messages: [...chat.messages, answer] }));
     } catch {
-      setError("Siamsil Intelligence could not reach the language engine.");
+      updateConversation(id, chat => ({ ...chat, error: true }));
     } finally {
+      inFlight.current = false;
       setPending(false);
-      requestAnimationFrame(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }));
     }
   }
 
-  return (
-    <>
-      <header className="page-header page-header-compact" style={{ paddingBottom: 16 }}>
-        <div className="font-playfair" style={{ color: "#fff", fontSize: 18, fontWeight: 700 }}>Siamsil Intelligence</div>
-        <div style={{ color: "var(--gold2)", fontSize: 13, fontWeight: 700, marginTop: 4 }}>
-          SI · Retrieval assistant · no generated Zomi
-        </div>
+  function submit(event: FormEvent) { event.preventDefault(); void send(input); }
+
+  async function copyAnswer(message: Message) {
+    try { await navigator.clipboard.writeText(message.text); setCopied(message.id); setCopyError(false); }
+    catch { setCopyError(true); }
+  }
+
+  return <div className="si-workspace" onKeyDown={event => { if (event.key === "Escape" && historyOpen) { setHistoryOpen(false); document.getElementById("si-history-toggle")?.focus(); } }}>
+    <aside id="si-history-panel" className={`si-history${historyOpen ? " si-history-open" : ""}`} aria-label="Chat history">
+      <div className="si-history-brand"><SiMark small /><div><strong>SI</strong><small>Siamsil Intelligence</small></div></div>
+      <button className="si-new-chat" type="button" onClick={newChat} disabled={pending}><span aria-hidden="true">＋</span> New chat</button>
+      <p className="si-history-label">THIS SESSION</p>
+      <div className="si-history-list">{conversations.map(chat => <button type="button" key={chat.id} className="si-history-item" aria-current={chat.id === activeId ? "true" : undefined} disabled={pending} onClick={() => openChat(chat.id)} title={chat.title}><IconChat size={16} /><span>{chat.title}</span></button>)}</div>
+      <p className="si-history-note">Chats are kept only while this page is open. Account history is not available yet.</p>
+      <Link className="si-about-link" href="/resources">Sources & provenance <IconArrow size={14} /></Link>
+    </aside>
+    <section className="si-main" aria-label="SI conversation">
+      <header className="si-toolbar">
+        <div className="si-toolbar-title"><SiMark small /><div><h1>SI</h1><span>Language intelligence</span></div></div>
+        <div className="si-toolbar-actions"><span className="si-mode"><span aria-hidden="true" /> Retrieval</span><button id="si-history-toggle" type="button" className="si-mobile-history" aria-expanded={historyOpen} aria-controls="si-history-panel" onClick={() => setHistoryOpen(open => !open)}>History</button><button type="button" className="si-mobile-new" onClick={newChat} disabled={pending}>＋ New</button></div>
       </header>
-
-      <div className="ai-chat-shell">
-        <div style={{ padding: "10px 16px", borderBottom: "1px solid var(--border)", background: "var(--surface)", display: "flex", gap: 6, flexWrap: "wrap" }}>
-          {["What does hope mean?", "Translate good morning", "Laisiangtho John 1"].map((prompt) => (
-            <button
-              key={prompt}
-              type="button"
-              onClick={() => setInput(prompt)}
-              style={{
-                border: "1px solid var(--border)", background: "var(--surface)", borderRadius: 20,
-                padding: "5px 12px", fontSize: 12, fontWeight: 600, color: "var(--ds-ink)", cursor: "pointer",
-              }}
-            >
-              {prompt}
-            </button>
-          ))}
+      <div className={`si-transcript${messages.length === 0 ? " si-transcript-empty" : ""}`}>
+        <div className="si-chat-column">
+          {messages.length === 0 && <div className="si-welcome"><SiMark /><p className="si-kicker">SIAMSIL INTELLIGENCE</p><h2>What can I help you explore?</h2><p>Explore Zomi words, translations and scripture with answers grounded in Siamsil&apos;s available sources.</p><div className="si-starters">{PROMPTS.map(({ title, prompt, Icon }) => <button type="button" key={prompt} onClick={() => { setInput(prompt); composer.current?.focus(); }}><span className="si-starter-icon"><Icon size={21} /></span><strong>{title}</strong><span>{prompt}</span><IconArrow className="si-starter-arrow" size={16} /></button>)}</div></div>}
+          <div className="si-messages" role="log" aria-label="Conversation messages" aria-live="polite" aria-relevant="additions text">
+            {messages.map(message => message.role === "user" ? <article key={message.id} className="si-user-message"><span className="si-message-label">You</span><p>{message.text}</p></article> : <article key={message.id} className="si-assistant-message"><SiMark small /><div className="si-answer"><div className="si-answer-head"><strong>SI</strong><span className="si-response-badge">Retrieval · {message.response.confidence}</span></div><p className="si-answer-text">{message.text}</p>
+              {message.response.sources.length > 0 && <div className="si-sources"><h3>Sources <span>({message.response.sources.length})</span></h3><ul>{message.response.sources.map((source, index) => <li key={index}><span className="si-source-index">{index + 1}</span><div className="si-source-body"><p className="si-source-label">{sourceLabel(source)}</p>{source.zomi && <p lang="ctd" className="si-source-zomi">{source.zomi}</p>}{source.english && <p lang="en" className="si-source-english">{source.english}</p>}</div></li>)}</ul></div>}
+              {message.response.note && <p className="si-answer-note">{message.response.note}</p>}
+              <button type="button" className="si-copy" onClick={() => void copyAnswer(message)}>{copied === message.id ? "Copied" : "Copy answer"}</button>
+            </div></article>)}
+            {pending && <div className="si-pending" role="status"><SiMark small /><span>Searching available sources<span className="si-dots">…</span></span></div>}
+          </div>
+          {current.error && <div className="si-error" role="alert"><p>SI could not reach the language engine. Your question is still here.</p>{last?.role === "user" && <button type="button" disabled={pending} onClick={() => void send(last.text, true)}>Try again</button>}</div>}
+          {copyError && <p role="status" className="si-answer-note">Clipboard access is unavailable. You can select and copy the answer manually.</p>}
+          <div ref={bottom} />
         </div>
-
-        <div style={{ flex: 1, overflowY: "auto", padding: "16px 0 12px", display: "flex", flexDirection: "column", gap: 10 }}>
-          {messages.length === 0 && (
-            <div style={{ padding: "32px 20px", textAlign: "center", color: "var(--gray)", fontSize: 14, lineHeight: 1.6 }}>
-              Ask for a word, phrase, or verse. Answers come only from Siamsil dictionary, reviewed phrases, the Bible, or unverified corpus examples.
-            </div>
-          )}
-          {messages.map((msg) => (
-            <div key={msg.id} style={{ display: "flex", justifyContent: msg.role === "user" ? "flex-end" : "flex-start", padding: "0 16px" }}>
-              <div style={{
-                maxWidth: "80%",
-                background: msg.role === "user" ? "var(--navy)" : "var(--surface)",
-                color: msg.role === "user" ? "var(--white)" : "var(--text)",
-                border: msg.role === "user" ? "none" : "1px solid var(--border)",
-                borderRadius: 16,
-                padding: "11px 15px",
-                fontSize: 15,
-                lineHeight: 1.65,
-              }}>
-                {msg.role === "assistant" && (
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6, color: "var(--gold)" }}>
-                    <IconChat size={14} />
-                    <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>
-                      {msg.confidence ?? "retrieval"}
-                    </span>
-                  </div>
-                )}
-                {msg.text}
-                {msg.sources && msg.sources.length > 0 && (
-                  <ul style={{ listStyle: "none", margin: "10px 0 0", padding: 0, display: "flex", flexDirection: "column", gap: 8 }}>
-                    {msg.sources.map((source, index) => (
-                      <li key={index} style={{ borderTop: "1px solid var(--border)", paddingTop: 8 }}>
-                        {source.zomi && (
-                          <div lang="ctd" style={{ fontWeight: 700, color: "var(--ds-ink)" }}>{source.zomi}</div>
-                        )}
-                        {source.english && (
-                          <div lang="en" style={{ color: "var(--text-soft)", fontSize: 14 }}>{source.english}</div>
-                        )}
-                        <div style={{ fontSize: 12, color: "var(--gray)", marginTop: 2 }}>{sourceLabel(source)}</div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {msg.note && (
-                  <div style={{ marginTop: 8, fontSize: 12, color: "var(--gray)" }}>{msg.note}</div>
-                )}
-              </div>
-            </div>
-          ))}
-          {error && <div style={{ margin: "0 16px", color: "#B91C1C", fontSize: 14 }}>{error}</div>}
-          <div ref={bottomRef} />
-        </div>
-
-        <div style={{ padding: "0 14px 8px", background: "var(--surface)" }}>
-          <SpellingSuggestions value={input} onChange={setInput} />
-        </div>
-        <form onSubmit={handleSend} style={{ borderTop: "1px solid var(--border)", background: "var(--surface)", padding: "10px 14px", display: "flex", gap: 10 }}>
-          <input
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
-            placeholder="Ask about a Zomi word, phrase, or verse…"
-            style={{
-              flex: 1, border: "1px solid var(--border)", borderRadius: 24,
-              padding: "10px 16px", fontSize: 15, fontFamily: "inherit",
-              background: "var(--cream)", outline: "none", color: "var(--text)",
-            }}
-          />
-          <button type="submit" disabled={!input.trim() || pending} aria-label="Send" style={{
-            width: 38, height: 38, borderRadius: "50%", border: "none",
-            background: "var(--navy)", color: "var(--gold)", cursor: "pointer",
-          }}>
-            <IconArrow size={16} />
-          </button>
-        </form>
       </div>
-    </>
-  );
+      <div className="si-composer-area"><div className="si-chat-column">
+        <form className="si-composer" onSubmit={submit}>
+          <label htmlFor="si-prompt" className="sr-only">Ask SI</label>
+          <textarea id="si-prompt" ref={composer} value={input} onChange={event => setInput(event.target.value)} placeholder="Ask SI about a word, translation or verse…" aria-describedby="si-composer-disclaimer" rows={2} maxLength={SI_PROMPT_LIMIT} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(input); } }} />
+          <SpellingSuggestions value={input} onChange={setInput} enabled={!pending} />
+          <div className="si-composer-controls"><span className="si-composer-hint">English & Zomi · Source lookup</span><span className="si-count">{input.length}/{SI_PROMPT_LIMIT}</span><button type="submit" className="si-send" disabled={!cleanPrompt(input) || pending} aria-label="Send question"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6" /></svg></button></div>
+        </form>
+        <p id="si-composer-disclaimer" className="si-composer-disclaimer">SI retrieves stored sources rather than generating new Zomi. Each prompt is a separate lookup. Enter to send · Shift+Enter for a new line.</p>
+      </div></div>
+    </section>
+  </div>;
 }

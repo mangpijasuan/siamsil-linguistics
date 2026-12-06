@@ -18,6 +18,12 @@ export type ReaderParams = {
 /** Value of `compare` that means "no second version", so a link can turn bilingual reading off. */
 export const NO_COMPARE = "none";
 
+/** Preserve single-edition reading; swap the pair when selecting its companion as primary. */
+export function companionForPrimaryChange(primary: string, companion: string | undefined, nextPrimary: string): string {
+  if (!companion || companion === primary || companion === NO_COMPARE) return NO_COMPARE;
+  return companion === nextPrimary ? primary : companion;
+}
+
 /** Build a /bible URL. Unknown params are dropped; `compare: null` omits it. */
 export function bibleHref(params: ReaderParams, verse?: number) {
   const query = new URLSearchParams({ v: params.v });

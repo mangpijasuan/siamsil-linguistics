@@ -31,7 +31,7 @@ export default function Sheet({
     const opener = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
     const first = (initialFocus && panel?.querySelector<HTMLElement>(initialFocus)) || panel?.querySelector<HTMLElement>(FOCUSABLE);
-    first?.focus();
+    first?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.stopPropagation();
@@ -57,7 +57,7 @@ export default function Sheet({
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = overflow;
-      opener?.focus?.();
+      opener?.focus?.({ preventScroll: true });
     };
   }, [onClose, initialFocus]);
 

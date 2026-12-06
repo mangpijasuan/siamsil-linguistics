@@ -262,11 +262,18 @@ class TranslationResponse(ApiModel):
     matches: list[TranslateMatch]
 
 
+class ExperimentalTranslationSystem(ApiModel):
+    name: str
+    version: str
+
+
 class ExperimentalTranslationStatus(ApiModel):
     available: bool
     note: str
     system: str | None = None
     system_version: str | None = None
+    # When SIAMSIL_EXPERIMENTAL_MT_DIR is a parent of several serving folders.
+    systems: list[ExperimentalTranslationSystem] = []
 
 
 class ExperimentalTranslationResponse(ApiModel):

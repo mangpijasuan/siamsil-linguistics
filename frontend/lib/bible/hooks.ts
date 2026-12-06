@@ -9,14 +9,11 @@ import type { SavedData } from "./savedData";
 
 // ── Reading preferences ────────────────────────────────────────────────
 
-const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 /** Mirror preferences onto <html> (the same attributes the boot script sets before paint). */
 function applyPreferences(prefs: ReadingPreferences) {
   const root = document.documentElement;
-  // "System" follows the application appearance when one is set, otherwise the device.
-  const app = root.getAttribute("data-app-theme");
-  const theme = resolveTheme(prefs.theme, app ? app === "dark" : (window.matchMedia?.(DARK_QUERY).matches ?? false));
+  const theme = resolveTheme(root.getAttribute("data-app-theme"));
   root.setAttribute("data-bible-theme", theme);
   root.setAttribute("data-bible-face", prefs.typeface);
   root.style.setProperty("--sb-font-size", `${prefs.fontSize}px`);
@@ -46,20 +43,17 @@ function readPreferences(): ReadingPreferences {
 }
 
 function subscribePreferences(listener: () => void) {
-  const media = window.matchMedia?.(DARK_QUERY);
   const onStorage = (event: StorageEvent) => {
     if (event.key === PREFERENCES_KEY) listener();
   };
   const onAppearance = () => {
-    applyPreferences(readPreferences()); // a "System" reading theme follows the new appearance
+    applyPreferences(readPreferences());
     listener();
   };
-  media?.addEventListener("change", listener);
   window.addEventListener(APPEARANCE_EVENT, onAppearance);
   window.addEventListener(PREFERENCES_EVENT, listener);
   window.addEventListener("storage", onStorage);
   return () => {
-    media?.removeEventListener("change", listener);
     window.removeEventListener(APPEARANCE_EVENT, onAppearance);
     window.removeEventListener(PREFERENCES_EVENT, listener);
     window.removeEventListener("storage", onStorage);

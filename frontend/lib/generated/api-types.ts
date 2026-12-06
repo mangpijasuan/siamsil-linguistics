@@ -1157,6 +1157,8 @@ export interface components {
              * @default en-ctd
              */
             direction: string;
+            /** System */
+            system?: string | null;
             /** Text */
             text: string;
         };
@@ -1194,6 +1196,20 @@ export interface components {
             system?: string | null;
             /** System Version */
             system_version?: string | null;
+            /**
+             * Systems
+             * @default []
+             */
+            systems: components["schemas"]["ExperimentalTranslationSystem"][];
+        } & {
+            [key: string]: unknown;
+        };
+        /** ExperimentalTranslationSystem */
+        ExperimentalTranslationSystem: {
+            /** Name */
+            name: string;
+            /** Version */
+            version: string;
         } & {
             [key: string]: unknown;
         };
