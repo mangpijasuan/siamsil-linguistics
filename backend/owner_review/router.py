@@ -15,7 +15,7 @@ from database import get_session_factory
 from identity.dependencies import require_owner
 from identity.schemas import AuthenticatedUser
 from owner_review import cursor
-from owner_review.queries import FILTER_FIELDS, MAX_LIMIT, OwnerQueries, normalise_query
+from owner_review.queries import CURRENCY_VALUES, FILTER_FIELDS, MAX_LIMIT, OwnerQueries, normalise_query
 from dictionary.review_repository import DictionaryReviewRepository
 from owner_review import writes
 from owner_review.schemas import (
@@ -68,6 +68,8 @@ def _page(session: Session, user: AuthenticatedUser, filters: dict[str, str], te
 def _filters(request: Request) -> dict[str, str]:
     values = {name: request.query_params[name] for name in FILTER_FIELDS if name in request.query_params}
     if any(not value or len(value) > 64 for value in values.values()):
+        raise HTTPException(status_code=422, detail="A filter value is not valid.")
+    if "approval_currency" in values and values["approval_currency"] not in CURRENCY_VALUES:
         raise HTTPException(status_code=422, detail="A filter value is not valid.")
     return values
 

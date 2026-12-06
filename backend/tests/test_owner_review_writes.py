@@ -261,6 +261,94 @@ class DecisionTests(WriteBase):
         self.assertEqual(self.counts()[0], 0)
 
 
+class ApprovalCurrencyFilterTests(WriteBase):
+    """The Stale (and Current, Unrecorded, Not approved) filters of design section 19.5."""
+
+    S4 = "ZS-990604"
+
+    def setUp(self) -> None:
+        super().setUp()
+        # S1 approved and current; S2 approved, then edited (stale); S3 never approved; S4 approved by an imported
+        # approval with no review before it (unrecorded). Imports must come before the web's own records.
+        from models import DictionaryEquivalent
+        self.session.add(DictionarySense(id=self.S4, entry_id="ZE-990602", source_id="test_rc2", source_record_id=self.S4,
+                                         sense_number=2, definition_en="d4", raw={}))
+        self.session.flush()
+        self.session.add(DictionaryEquivalent(sense_id=self.S4, language="ctd", kind="equivalent", position=1, text="ZOMI_FOUR"))
+        self.session.flush()
+        self.repo.import_records(
+            [{"kind": "approval", "sense_id": self.S4, "decision": "approve", "approver": "O01", "approved_on": "2026-01-01",
+              "approval": "owner_sole"}], stream="reviews", source_name="t.jsonl", source_sha256="c" * 64)
+        self.assertEqual(self.decide("approve", sense=S1).status_code, 200)
+        self.assertEqual(self.decide("approve", sense=S2).status_code, 200)
+        self.assertEqual(self.edit({"definition_en": "changed after approval"}, sense=S2).status_code, 200)
+
+    def ids(self, **params):
+        response = self.client.get(f"{BASE}/senses", params=params)
+        self.assertEqual(response.status_code, 200, response.text)
+        return [item["id"] for item in response.json()["items"]]
+
+    def test_each_value_selects_the_right_senses(self) -> None:
+        self.assertEqual(self.ids(approval_currency="current"), [S1])
+        self.assertEqual(self.ids(approval_currency="stale"), [S2])
+        self.assertEqual(self.ids(approval_currency="unrecorded"), [self.S4])
+        self.assertEqual(self.ids(approval_currency="none"), [S3])
+
+    def test_the_filter_agrees_with_the_badge_on_every_row(self) -> None:
+        for item in self.client.get(f"{BASE}/senses").json()["items"]:
+            self.assertEqual(self.ids(approval_currency=item["approval_currency"]).count(item["id"]), 1, item["id"])
+
+    def test_it_combines_with_other_filters_and_search(self) -> None:
+        self.assertEqual(self.ids(approval_currency="stale", status="in_review"), [S2])
+        self.assertEqual(self.ids(approval_currency="stale", status="approved"), [])
+        found = self.client.post(f"{BASE}/senses/search", json={"q": "changed after"}, params={"approval_currency": "stale"})
+        self.assertEqual([i["id"] for i in found.json()["items"]], [S2])
+        none = self.client.post(f"{BASE}/senses/search", json={"q": "changed after"}, params={"approval_currency": "current"})
+        self.assertEqual(none.json()["items"], [])
+
+    def test_paging_through_a_currency_filter_is_complete_and_stable(self) -> None:
+        from owner_review import queries
+        for batch in (1, 2, 200):
+            with patch.object(queries, "CURRENCY_BATCH", batch):
+                seen, token = [], None
+                for _ in range(6):
+                    params = {"approval_currency": "current", "limit": 1, **({"cursor": token} if token else {})}
+                    page = self.client.get(f"{BASE}/senses", params=params).json()
+                    seen += [i["id"] for i in page["items"]]
+                    token = page["next_cursor"]
+                    if not token:
+                        break
+                self.assertEqual(seen, [S1], batch)
+        # two approved senses current: both returned, one per page
+        self.assertEqual(self.decide("approve", sense=S3).status_code, 200)
+        with patch.object(queries, "CURRENCY_BATCH", 1):
+            first = self.client.get(f"{BASE}/senses", params={"approval_currency": "current", "limit": 1}).json()
+            self.assertEqual([i["id"] for i in first["items"]], [S1])
+            self.assertIsNotNone(first["next_cursor"])
+            second = self.client.get(f"{BASE}/senses", params={"approval_currency": "current", "limit": 1, "cursor": first["next_cursor"]}).json()
+            self.assertEqual([i["id"] for i in second["items"]], [S3])
+            self.assertIsNone(second["next_cursor"])
+
+    def test_the_value_is_validated_and_bound_into_cursors(self) -> None:
+        self.assertEqual(self.client.get(f"{BASE}/senses", params={"approval_currency": "bogus"}).status_code, 422)
+        self.assertEqual(self.client.get(f"{BASE}/senses", params={"approval_currency": ""}).status_code, 422)
+        self.assertEqual(self.client.get(f"{BASE}/senses", params={"approval_currency": "bogus"}).json()["error"]["message"],
+                         "A filter value is not valid.")
+        self.assertEqual(self.decide("approve", sense=S3).status_code, 200)
+        token = self.client.get(f"{BASE}/senses", params={"approval_currency": "current", "limit": 1}).json()["next_cursor"]
+        self.assertEqual(self.client.get(f"{BASE}/senses", params={"approval_currency": "stale", "cursor": token}).status_code, 422)
+        self.assertEqual(self.client.get(f"{BASE}/senses", params={"cursor": token}).status_code, 422)
+
+    def test_a_rejection_or_a_new_approval_is_followed(self) -> None:
+        self.assertEqual(self.decide("reject", sense=S1, reason="r").status_code, 200)  # latest decision is no approval
+        self.assertEqual(self.ids(approval_currency="current"), [])
+        self.assertIn(S1, self.ids(approval_currency="none"))
+        self.assertEqual(self.edit({"definition_en": "better"}, sense=S1).status_code, 200)
+        self.assertEqual(self.decide("approve", sense=S1).status_code, 200)
+        self.assertEqual(self.ids(approval_currency="current"), [S1])
+        self.assertEqual(self.ids(approval_currency="stale"), [S2])
+
+
 class IdempotencyTests(WriteBase):
     def test_a_repeat_returns_the_first_outcome_and_writes_nothing_more(self) -> None:
         state, key = self.state(), new_key()
