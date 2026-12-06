@@ -8,16 +8,19 @@
 .tr-workbench-page .tr-workbench-body > * { max-width: none; margin-inline: 0; }
 
 .tr-workbench-page .tr-workbench { border: 1px solid var(--ds-line); border-radius: 16px; background: var(--ds-surface); overflow: clip; }
-.tr-workbench-page .tr-language-bar { display: grid; grid-template-columns: minmax(0,1fr) 44px minmax(0,1fr); gap: 16px; align-items: center; padding: 18px; border-bottom: 1px solid var(--ds-line); }
-.tr-workbench-page .tr-language-picker { min-width: 0; display: grid; align-content: start; gap: 8px; }
+.tr-workbench-page .tr-language-bar { display: grid; grid-template-columns: minmax(0,1fr) 44px minmax(0,1fr); grid-template-rows: auto 44px auto; gap: 8px 16px; align-items: start; padding: 18px; border-bottom: 1px solid var(--ds-line); }
+/* Share the label, control and quick-choice rows so the swap control aligns with the selects, not the entire picker. */
+.tr-workbench-page .tr-language-picker { min-width: 0; display: grid; grid-row: 1 / span 3; grid-template-rows: subgrid; row-gap: 8px; align-content: start; }
+.tr-workbench-page .tr-language-picker:first-child { grid-column: 1; }
+.tr-workbench-page .tr-language-picker:last-child { grid-column: 3; }
 .tr-workbench-page .tr-language-picker label { font-size: 12px; font-weight: 650; color: var(--ds-ink-2); }
-.tr-workbench-page .tr-language-picker select { width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; border: 1px solid var(--ds-line); border-radius: 8px; background: var(--ds-surface); color: var(--ds-ink); font: inherit; font-size: 15px; font-weight: 650; }
+.tr-workbench-page .tr-language-picker select { width: 100%; min-width: 0; height: 44px; min-height: 44px; padding: 8px 10px; border: 1px solid var(--ds-line); border-radius: 8px; background: var(--ds-surface); color: var(--ds-ink); font: inherit; font-size: 15px; font-weight: 650; }
 .tr-workbench-page .tr-language-pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .tr-workbench-page .tr-language-pill { min-height: 32px; padding: 5px 12px; border: 1px solid var(--ds-line); border-radius: 999px; color: var(--ds-ink-2); background: var(--ds-surface); font-size: 12px; font-weight: 600; cursor: pointer; }
 .tr-workbench-page .tr-language-pill[aria-pressed="true"] { color: #fff; border-color: #183153; background: #183153; }
 html[data-app-theme="dark"] .tr-workbench-page .tr-language-pill[aria-pressed="true"] { background: #1D3A63; border-color: #D4AF37; }
 .tr-workbench-page .tr-language-pill:hover, .tr-workbench-page .tr-language-picker select:hover { border-color: #D4AF37; }
-.tr-workbench-page .tr-swap { color: var(--ds-link); background: var(--ds-surface-2); border-color: var(--ds-line); border-radius: 10px; }
+.tr-workbench-page .tr-swap { grid-column: 2; grid-row: 2; align-self: stretch; justify-self: center; width: 44px; height: 44px; color: var(--ds-link); background: var(--ds-surface-2); border-color: var(--ds-line); border-radius: 10px; }
 .tr-workbench-page .tr-swap:hover { border-color: #D4AF37; }
 
 .tr-workbench-page .tr-workbench-panels { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: stretch; }
@@ -75,8 +78,7 @@ html[data-app-theme="dark"] .tr-workbench-page .tr-chip-unverified, html[data-ap
   .tr-workbench-page .tr-output-panel { border-left: 0; border-top: 1px solid var(--ds-line); min-height: 220px; }
   .tr-workbench-page .tr-source-panel { min-height: 230px; }
   .tr-workbench-page .tr-input { min-height: 105px; font-size: 17px; }
-  .tr-workbench-page .tr-language-bar { padding: 12px; gap: 8px; grid-template-columns: minmax(0,1fr) 40px minmax(0,1fr); }
-  .tr-workbench-page .tr-swap { width: 40px; height: 40px; }
+  .tr-workbench-page .tr-language-bar { padding: 12px; gap: 8px; }
   .tr-workbench-page .tr-language-picker select { font-size: 16px; padding-inline: 6px; }
   .tr-workbench-page .tr-language-pill { padding-inline: 8px; }
 }
