@@ -146,7 +146,7 @@ export default function TranslateClient({
       <header className="tr-workbench-heading">
         <p className="tr-workbench-kicker">SIAMSIL LANGUAGE TOOLS</p>
         <h1 className="font-playfair tr-h1">Zomi Translate</h1>
-        <p>Look up stored translations, with source and review status.</p>
+        <p>Translate text, and look up stored matches with source and review status.</p>
       </header>
 
       <div className="tr-body tr-workbench-body">
@@ -238,7 +238,7 @@ export default function TranslateClient({
           {text.length > MAX_LENGTH && <p className="tr-workbench-warning" role="status">Shorten the text to {MAX_LENGTH} characters before looking it up.</p>}
           </section>
           <section className="tr-output-panel" aria-label={`${chosen.target.name} translation output`} aria-live="polite" aria-busy={pending}>
-            <div className="tr-panel-label">{chosen.target.name} · Stored match</div>
+            <div className="tr-panel-label">{chosen.target.name} · Translation</div>
             {pending ? <p className="tr-output-placeholder" role="status">Looking up {chosen.source.name} → {chosen.target.name}…</p> :
               showLookup && error ? <div className="tr-error" role="alert">{error}{" "}<button type="button" className="tr-retry" onClick={() => startTransition(() => router.refresh())}>Try again</button></div> :
               primary && primarySides ? <>
@@ -246,9 +246,10 @@ export default function TranslateClient({
                 <p className="tr-matched-source"><strong>Matched source:</strong> <span lang={shown.source.code}>{primarySides.source}</span></p>
                 <div className="tr-output-provenance"><MatchBadges match={primary} />{primary.label && primary.source === "bible" && <span className="tr-match-note">{primary.label}</span>}{primary.reference && <span className="tr-reference">{primary.reference}</span>}</div>
                 <div className="tr-output-actions"><button type="button" className="tr-action" onClick={() => copy(primarySides.target)}><IconCopy /> {copied ? "Copied" : `Copy ${shown.target.name}`}</button></div>
-              </> : showLookup ? isLongText(query) ? <div className="tr-output-empty"><p className="tr-empty-title">No stored match for longer text</p><p className="tr-empty-text">Stored matches are for single words and short phrases. For a sentence or a paragraph, use the experimental machine translation below, if it is available.</p><div className="tr-empty-links"><a className="tr-link" href="#tr-experimental">Go to machine translation ↓</a></div></div> :
+              </> : showLookup ? isLongText(query) ? <div className="tr-output-empty"><p className="tr-empty-title">No stored match for longer text</p><p className="tr-empty-text">Stored matches are for single words and short phrases. Longer text is translated by the experimental machine translation below, if it is available.</p></div> :
               <div className="tr-output-empty"><p className="tr-empty-title">No stored match</p><p className="tr-empty-text">Try a single word, check spelling, or search the dictionary.</p><div className="tr-empty-links"><Link className="tr-link" href={translateHref(query, reverseDirection(direction))}>Reverse lookup →</Link><Link className="tr-link" href={`/zomidictionary?q=${encodeURIComponent(query)}&dir=${direction}`}>Search dictionary →</Link></div></div> :
-              <p className="tr-output-placeholder">{text.trim() ? "Select Translate to look up this text." : "Your stored translation matches will appear here."}</p>}
+              <p className="tr-output-placeholder">{text.trim() ? "Select Translate to look up this text." : "Your translation will appear here."}</p>}
+            {showLookup && <ExperimentalTranslation query={query} direction={direction} />}
           </section>
         </div>
         </form>
@@ -269,8 +270,6 @@ export default function TranslateClient({
             <div className="tr-suggestions">{recent.map((item) => <button key={item} type="button" className="tr-suggestion tr-suggestion-recent" title={item.length > 28 ? item : undefined} disabled={pending} onClick={() => { setText(item); submit(item); }}>{item}</button>)}</div>
           </>}
         </div>
-
-        {showLookup && <ExperimentalTranslation query={query} direction={direction} />}
 
         {alternates.length > 0 && (
           <section aria-label="Other matches">

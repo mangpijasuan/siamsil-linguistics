@@ -37,7 +37,20 @@ function modelLabel(name: string): string {
 }
 
 /** Opt-in machine translation, shown apart from Siamsil's stored translations and always labelled experimental. */
+const AUTO_KEY = "siamsil.mt.auto";
+
+function readAuto(): boolean | null {
+  try {
+    const value = window.localStorage.getItem(AUTO_KEY);
+    return value === null ? null : value === "1";
+  } catch {
+    return null;
+  }
+}
+
 export default function ExperimentalTranslation({ query, direction }: { query: string; direction: Direction }) {
+  const [autoChoice, setAutoChoice] = useState<boolean | null>(() => (typeof window === "undefined" ? null : readAuto()));
+  const autoStarted = useRef<string | null>(null);
   const [status, setStatus] = useState<ExperimentalTranslationStatus | null>(null);
   const [system, setSystem] = useState<string | null>(null);
   const [answer, setAnswer] = useState<{ key: string; result?: Result; error?: string } | null>(null);
@@ -75,7 +88,28 @@ export default function ExperimentalTranslation({ query, direction }: { query: s
     };
   }, []);
 
+  // Local models generate automatically by default. A hosted provider receives the text, so it
+  // generates automatically only after the person turns that on (kept on this device only).
+  const auto = status?.available ? (autoChoice ?? !hosted) : false;
+  useEffect(() => {
+    if (!auto || !status?.available || !query.trim() || !system || autoStarted.current === key) return;
+    autoStarted.current = key;
+    const timer = setTimeout(() => void generate(), 0);
+    return () => clearTimeout(timer);
+    // generate reads the latest props through key; only the request key should retrigger it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto, status?.available, key]);
+
   if (!status?.available) return null;
+
+  function setAuto(value: boolean) {
+    setAutoChoice(value);
+    try {
+      window.localStorage.setItem(AUTO_KEY, value ? "1" : "0");
+    } catch {
+      /* storage may be blocked */
+    }
+  }
 
   async function generate() {
     const request = ++nextRequest.current;
@@ -85,14 +119,20 @@ export default function ExperimentalTranslation({ query, direction }: { query: s
     setPendingKey(key);
     setProgress(parts.length > 1 ? { done: 0, total: parts.length } : null);
     try {
-      for (const part of parts) {
-        const result = await translateExperimental(part, direction, system ?? undefined);
-        if (request !== nextRequest.current) return;
-        done.push(result);
-        setProgress(parts.length > 1 ? { done: done.length, total: parts.length } : null);
-      }
-      const first = done[0];
-      setAnswer({ key, result: { ...first, translation: done.map((item) => item.translation).join(" ") } });
+      let next = 0;
+      const results: Result[] = new Array(parts.length);
+      const worker = async () => {
+        while (next < parts.length) {
+          const index = next++;
+          results[index] = await translateExperimental(parts[index], direction, system ?? undefined);
+          if (request !== nextRequest.current) return;
+          done.push(results[index]);
+          setProgress(parts.length > 1 ? { done: done.length, total: parts.length } : null);
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(3, parts.length) }, worker));
+      if (request !== nextRequest.current) return;
+      setAnswer({ key, result: { ...results[0], translation: results.map((item) => item.translation).join(" ") } });
     } catch (reason: unknown) {
       if (request !== nextRequest.current) return;
       const timedOut = reason instanceof ApiError && reason.code === "request_timeout";
@@ -158,8 +198,12 @@ export default function ExperimentalTranslation({ query, direction }: { query: s
         aria-describedby={hosted ? "tr-exp-provider-note" : undefined}
         onClick={generate}
       >
-        {current?.error ? "Try again (experimental)" : "Generate translation (experimental)"}
+        {current?.error ? "Try again (experimental)" : current?.result ? "Regenerate (experimental)" : "Generate translation (experimental)"}
       </button>
+      <label className="tr-exp-auto">
+        <input type="checkbox" checked={auto} onChange={(event) => setAuto(event.target.checked)} />
+        <span>Generate automatically when I translate{hosted ? " (sends the text to the hosted provider)" : ""}</span>
+      </label>
       {hosted && <p className="tr-exp-note" id="tr-exp-provider-note">{status.note}</p>}
 
       {(loading || current) && (
@@ -169,7 +213,7 @@ export default function ExperimentalTranslation({ query, direction }: { query: s
             <span className="tr-chip tr-chip-unverified">Unreviewed</span>
             <span className="tr-side-label tr-exp-title">Machine translation · {shown.target.name}</span>
           </div>
-          {loading && <p className="tr-exp-loading" role="status">{progress ? `Translating sentence ${Math.min(progress.done + 1, progress.total)} of ${progress.total}…` : "Translating…"}</p>}
+          {loading && <p className="tr-exp-loading" role="status">{progress ? `Translating… ${progress.done} of ${progress.total} sentences done` : "Translating…"}</p>}
           {current?.error && <p className="tr-exp-error" role="alert">{current.error}</p>}
           {current?.result && (
             <>
