@@ -3,10 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import BrandWordmark from "@/components/BrandWordmark";
+import DecisionPanel, { type SubmitResult } from "./DecisionPanel";
+import { ACTION_LABEL, type DecisionAction } from "./transitions";
 import { displayState, type HistoryItem, type SenseDetail, type SensePage, type SenseRow, type Summary } from "./types";
 
-type Filters = { status: string; review_status: string; entry_type: string; usage_tier: string };
-const NO_FILTERS: Filters = { status: "", review_status: "", entry_type: "", usage_tier: "" };
+type Filters = { status: string; review_status: string; entry_type: string; usage_tier: string; approval_currency: string };
+const NO_FILTERS: Filters = { status: "", review_status: "", entry_type: "", usage_tier: "", approval_currency: "" };
+const CURRENCIES: Array<[string, string]> = [["current", "Approved and current"], ["stale", "Stale approval"], ["unrecorded", "Approved, no review on record"], ["none", "Not approved"]];
 const STATUSES = ["draft", "in_review", "approved", "rejected", "deferred", "published"];
 const REVIEW_STATUSES = ["unreviewed", "in_review", "needs_correction", "approved", "rejected"];
 const ENTRY_TYPES = ["word", "term", "name", "phrase"];
@@ -56,6 +59,7 @@ export default function StudioWorkspace() {
   const [detailError, setDetailError] = useState<Failure>(null);
   const [historyError, setHistoryError] = useState<Failure>(null);
   const [signOutError, setSignOutError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [pane, setPane] = useState<"list" | "detail">("list");
   const [ended, setEnded] = useState(false);
   const listRequest = useRef(0);
@@ -114,6 +118,7 @@ export default function StudioWorkspace() {
 
   async function open(id: string) {
     const request = ++detailRequest.current;
+    setNotice((current) => (current && current.endsWith(`Opened ${id}.`) ? current : null));
     setSelected(id); setPane("detail"); setDetail(null); setHistory(null); setDetailError(null); setHistoryError(null);
     const [one, past] = await Promise.all([
       call<SenseDetail>(`/studio/api/senses/${id}`), call<{ items: HistoryItem[] }>(`/studio/api/senses/${id}/history`),
@@ -146,6 +151,37 @@ export default function StudioWorkspace() {
     }
     endSession();
     window.location.replace("/studio/signed-out");
+  }
+
+  async function submitDecision(action: DecisionAction, reason: string, key: string): Promise<SubmitResult> {
+    if (!detail) return { ok: false, code: "not_found", message: "Nothing is open." };
+    const result = await call<{ replayed: boolean; sense: SenseDetail }>(`/studio/api/senses/${detail.id}/decision`, {
+      method: "POST", headers: { "content-type": "application/json", "x-studio-request": "1" },
+      body: JSON.stringify({ action, expected_row_version: detail.row_version, expected_content_hash: detail.content_hash,
+        idempotency_key: key, ...(reason ? { reason } : {}) }),
+    });
+    if (result.ok) return { ok: true, sense: result.data.sense };
+    if (result.error.code === "session_expired") { endSession(); return { ok: false, code: "session_expired", message: result.error.message }; }
+    return { ok: false, code: result.error.code, message: result.error.message };
+  }
+
+  function onDecided(action: DecisionAction, sense: SenseDetail) {
+    setItems((current) => current.map((row) => (row.id === sense.id ? { ...row, ...rowFrom(sense) } : row)));
+    void call<Summary>("/studio/api/summary").then((result) => { if (result.ok) setSummary(result.data); });
+    // Only after a recorded decision does the queue move on, to the next sense in the list.
+    const index = items.findIndex((row) => row.id === sense.id);
+    const following = index >= 0 ? items[index + 1] : undefined;
+    setNotice(`${ACTION_LABEL[action].past} ${sense.id}.${following ? ` Opened ${following.id}.` : ""}`);
+    if (following) void open(following.id);
+    else { setDetail(sense); void call<{ items: HistoryItem[] }>(`/studio/api/senses/${sense.id}/history`).then((r) => { if (r.ok) setHistory(r.data.items); }); }
+  }
+
+  function showCurrent() {
+    // The sense changed under the owner (another tab, or an edit): reload it, and say so.
+    if (detail) {
+      void open(detail.id);
+      setNotice("The sense had changed, so the current version is shown. Nothing was recorded.");
+    }
   }
 
   function submitSearch(event: React.FormEvent) {
@@ -204,6 +240,10 @@ export default function StudioWorkspace() {
               <select value={filters.entry_type} onChange={(e) => setFilters({ ...filters, entry_type: e.target.value })}>
                 <option value="">Any</option>{ENTRY_TYPES.map((s) => <option key={s} value={s}>{s}</option>)}
               </select></label>
+            <label>Approval
+              <select value={filters.approval_currency} onChange={(e) => setFilters({ ...filters, approval_currency: e.target.value })}>
+                <option value="">Any</option>{CURRENCIES.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+              </select></label>
             <label>Usage tier
               <input value={filters.usage_tier} maxLength={2} onChange={(e) => setFilters({ ...filters, usage_tier: e.target.value.toUpperCase() })} />
             </label>
@@ -241,7 +281,9 @@ export default function StudioWorkspace() {
           {detailError ? <p role="alert" className="studio-error">{detailError.message}</p> : null}
           {!selected && !detailError ? <p className="studio-empty">Choose a sense to see it here.</p> : null}
           {selected && !detail && !detailError ? <p>Loading…</p> : null}
-          {detail ? <Detail detail={detail} history={history} historyError={historyError} /> : null}
+          {notice ? <p role="status" className="studio-note">{notice}</p> : null}
+          {detail ? <Detail detail={detail} history={history} historyError={historyError}
+            decisions={<DecisionPanel sense={detail} submit={submitDecision} onDecided={onDecided} onConflict={showCurrent} />} /> : null}
         </section>
        </div>
       </div>
@@ -249,12 +291,18 @@ export default function StudioWorkspace() {
   );
 }
 
-function Detail({ detail, history, historyError }: { detail: SenseDetail; history: HistoryItem[] | null; historyError: Failure }) {
+function rowFrom(sense: SenseDetail): SenseRow {
+  const { id, entry_id, headword, part_of_speech, entry_type, source_id, definition_en, zomi, usage_tier, domain, status, review_status, row_version, content_hash, approval_currency } = sense;
+  return { id, entry_id, headword, part_of_speech, entry_type, source_id, definition_en, zomi, usage_tier, domain, status, review_status, row_version, content_hash, approval_currency };
+}
+
+function Detail({ detail, history, historyError, decisions }: { detail: SenseDetail; history: HistoryItem[] | null; historyError: Failure; decisions: React.ReactNode }) {
   return (
     <article className="studio-article">
       <h2><span lang="ctd">{detail.headword}</span>{detail.part_of_speech ? <span className="studio-pos"> ({detail.part_of_speech})</span> : null}</h2>
       <p><StateBadge row={detail} /> <span className="studio-meta">{detail.id} · {detail.entry_id} · version {detail.row_version}</span></p>
       {detail.approval_currency === "stale" ? <p className="studio-note" role="note">An earlier approval no longer matches the current content.</p> : null}
+      {decisions}
       <dl className="studio-fields">
         <dt>English</dt><dd lang="en">{detail.definition_en ?? "—"}</dd>
         <dt>Zomi</dt><dd lang="ctd">{detail.zomi || "—"}</dd>

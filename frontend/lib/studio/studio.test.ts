@@ -206,3 +206,61 @@ test("every Studio handler and the request interceptor go through the privacy-he
   assert.ok((proxy.match(/applyPrivacyHeaders/g) ?? []).length >= 3);
   assert.match(proxy, /Content-Security-Policy/);
 });
+
+import { parseDecision, safeWriteError } from "./writes.ts";
+
+const H = "a".repeat(64);
+const good = { action: "approve", expected_row_version: 3, expected_content_hash: H, idempotency_key: "abcdefgh12345678" };
+
+test("a decision request is accepted only in its exact shape", () => {
+  assert.deepEqual(parseDecision(good), good);
+  assert.deepEqual(parseDecision({ ...good, action: "reject", reason: "  not Tedim  " }), { ...good, action: "reject", reason: "not Tedim" });
+  const bad: unknown[] = [
+    null, [], "x", {}, { ...good, action: "publish" }, { ...good, action: "release" }, { ...good, action: "approve_and_publish" },
+    { ...good, extra: 1 }, { ...good, sense_ids: ["ZS-000001"] }, { ...good, expected_row_version: 0 }, { ...good, expected_row_version: 1.5 },
+    { ...good, expected_row_version: "3" }, { ...good, expected_content_hash: "xyz" }, { ...good, expected_content_hash: "A".repeat(64) },
+    { ...good, idempotency_key: "short" }, { ...good, idempotency_key: "has space has space" }, { ...good, reason: "x".repeat(4001) },
+    { ...good, reason: 5 }, { ...good, action: "reject" }, { ...good, action: "reject", reason: "   " }, { ...good, action: "defer" },
+  ];
+  for (const value of bad) assert.equal(parseDecision(value), null, JSON.stringify(value)?.slice(0, 60));
+});
+
+test("a write error reaches the browser only as a known code, a bounded message and identifiers", () => {
+  const conflict = safeWriteError(409, { error: { code: "version_conflict", message: "SECRET TEXT", details: [
+    { current_row_version: 7, current_content_hash: H, current_status: "in_review", leaked: "SECRET TEXT", current_review_status: "BAD STATUS" }] } });
+  assert.equal(conflict?.status, 409);
+  assert.equal(conflict?.body.error.code, "version_conflict");
+  assert.ok(!JSON.stringify(conflict).includes("SECRET"));
+  assert.deepEqual(conflict?.body.error.details, [{ current_row_version: 7, current_content_hash: H, current_status: "in_review" }]);
+  const collision = safeWriteError(409, { error: { code: "headword_collision", details: [{ colliding_entry_id: "ZE-000123", text: "SECRET" }] } });
+  assert.deepEqual(collision?.body.error.details, [{ colliding_entry_id: "ZE-000123" }]);
+  assert.equal(safeWriteError(409, { error: { code: "illegal_transition", message: "a rejected sense must be edited\nfirst é" } })?.body.error.message, "a rejected sense must be edited first  ");
+  assert.equal(safeWriteError(422, { error: { code: "invalid_change", message: "x".repeat(900) } })?.body.error.message.length, 200);
+  for (const unknown of [null, {}, { error: {} }, { error: { code: "database_exploded", message: "SQL SECRET" } }, { error: { code: 5 } }]) {
+    assert.equal(safeWriteError(500, unknown), null);
+  }
+});
+
+import { ACTION_LABEL, availableActions, newActionKey } from "../../components/studio/transitions.ts";
+
+test("the decision buttons mirror the API's state machine, and nothing can publish", () => {
+  const can = (status: string, currency = "none") => {
+    const a = availableActions({ status, approval_currency: currency } as never);
+    return [a.approve.allowed, a.reject.allowed, a.defer.allowed];
+  };
+  assert.deepEqual(can("draft"), [true, true, true]);
+  assert.deepEqual(can("in_review"), [true, true, true]);
+  assert.deepEqual(can("deferred"), [true, true, false]);
+  assert.deepEqual(can("approved", "current"), [false, true, false]);
+  assert.deepEqual(can("approved", "stale"), [true, true, false]); // a stale approval can be approved again
+  assert.deepEqual(can("rejected"), [false, false, false]);
+  assert.deepEqual(can("published"), [false, false, false]);
+  assert.deepEqual(Object.keys(ACTION_LABEL).sort(), ["approve", "defer", "reject"]);
+  assert.deepEqual([ACTION_LABEL.approve.needsReason, ACTION_LABEL.reject.needsReason, ACTION_LABEL.defer.needsReason], [false, true, true]);
+});
+
+test("each user action gets its own idempotency key in the accepted shape", () => {
+  const a = newActionKey(), b = newActionKey();
+  assert.match(a, /^[0-9a-f]{32}$/);
+  assert.notEqual(a, b);
+});

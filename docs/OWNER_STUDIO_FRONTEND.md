@@ -49,7 +49,7 @@ node frontend/scripts/studio-verify.mjs
 
 - **Real sign-in flow** (mock provider, real API, real PostgreSQL): sign-in, list, detail, filter, body-only search, sign-out all work; **no console errors under the strict CSP** (nonce and hashes only; no `unsafe-inline` for scripts).
 - **Session cookie** `__Host-siamsil-studio`: 43-character opaque id, `HttpOnly; Secure; SameSite=Strict; Path=/`; nothing in local storage; no token anywhere in the page.
-- **`studio-verify.mjs`: 37 checks pass** (unauthenticated redirect/401, unknown and malformed session ids, owner API unreachable through the public rewrite, text or unknown parameters refused without echo, POST needs the custom header and this site's Origin, logout needs the same and revokes the session on the server so a copied cookie is dead, callback without a flow, with the wrong state, and replayed are refused, PKCE S256/state/nonce present, flow cookie `Lax`).
+- **`studio-verify.mjs`: 52 checks pass (run it on a freshly seeded database)** (unauthenticated redirect/401, unknown and malformed session ids, owner API unreachable through the public rewrite, text or unknown parameters refused without echo, POST needs the custom header and this site's Origin, logout needs the same and revokes the session on the server so a copied cookie is dead, callback without a flow, with the wrong state, and replayed are refused, PKCE S256/state/nonce present, flow cookie `Lax`).
 - **Flag off:** every `/studio` path, with GET, POST and RSC/prefetch headers, returns 404; `robots.txt` disallows; the sitemap has no Studio URL.
 - **Wrong person:** a provider that signs in a different subject is refused (403), no session is created.
 - **API refuses the token** (wrong audience): the Studio returns 401, ends the session and clears the cookie.
@@ -83,6 +83,17 @@ An automated review of the pull request raised 15 findings; each was checked aga
 Examined and not changed:
 - **Display rights per source.** The review asks the Studio to withhold text from sources whose `display` use is `needs_review`. The Studio is the owner's private review tool behind owner-only authentication; showing the owner their own corpus to review it is not the public display that the register's `display` use governs. Loading real data is gated separately (design section 14.2, RC-7), and every sense shows its source's rights status with the notice that approval is not rights clearance. This is the owner's call: if you want review itself to depend on a per-source clearance, say so and it becomes a check in the API.
 
+## RC-5b: decisions (2026-12-06)
+
+The detail pane now has **Approve, Reject and Defer**, each behind one confirmation dialog (a native `<dialog>`, so focus is trapped, Escape cancels and focus returns to the button).
+- **Buttons mirror the API's state machine** (`components/studio/transitions.ts`; the API still decides): approve is off for a rejected sense and for an approval that is already current, defer only for unreviewed or in-review senses, and nothing is offered for a published one. There is no publish action and no bulk form anywhere.
+- **Dialog:** shows the headword, id, version, Zomi and English the owner is deciding on. Reject and Defer start in the required reason box; Approve starts on Cancel. Confirm is never the first focus.
+- **Safe to retry:** each opening of the dialog gets one idempotency key, so a retry after a network error cannot record twice.
+- **Conflicts:** a stale version or content hash is a 409 that names the current version only; the dialog says the sense changed and offers "Show the current version", which reloads it and records nothing.
+- **After a recorded decision only,** the row's badge and the progress counts update and the next sense in the list opens, with a status line saying what was recorded. A failed or conflicting write never advances.
+- **BFF:** `POST /studio/api/senses/{id}/decision` checks the Origin and custom header, the session, then reads a body of at most 8 KB and accepts only the exact shape (no other keys, no `publish`, reason required for reject and defer). Upstream errors reach the browser only as a known code, a fixed or bounded message, and identifiers (`lib/studio/writes.ts`).
+- **Stale filter:** an *Approval* control (approved and current, stale, approved with no review on record, not approved) uses the API's new `approval_currency` filter (#204).
+
 ## Not done
 
-Decisions, edit forms, diff, keyboard shortcuts and settings (RC-5); rate limiting at the Studio layer and an independent security review (RC-6); real data (RC-7).
+Edit forms and the side-by-side diff (RC-5c), keyboard shortcuts and settings (RC-5d); rate limiting at the Studio layer and an independent security review (RC-6); real data (RC-7).

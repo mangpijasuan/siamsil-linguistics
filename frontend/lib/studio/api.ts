@@ -2,6 +2,7 @@ import "server-only";
 
 import { studioConfig } from "./config";
 import { sessionStore } from "./store";
+import { safeWriteError, type DecisionRequest } from "./writes";
 import type { StudioSession } from "./session";
 
 /**
@@ -10,7 +11,7 @@ import type { StudioSession } from "./session";
  * not import lib/api.ts, whose server requests are cached for 60 seconds.
  */
 const ID = /^(ZD|ZS|ZE)-[0-9]{6,}$/;
-const FILTERS = ["status", "review_status", "usage_tier", "source_id", "entry_type", "part_of_speech", "domain"] as const;
+const FILTERS = ["status", "review_status", "usage_tier", "source_id", "entry_type", "part_of_speech", "domain", "approval_currency"] as const;
 const MAX_BYTES = 2_000_000;
 const TIMEOUT_MS = 15_000;
 
@@ -18,7 +19,8 @@ export type OwnerCall =
   | { kind: "summary" }
   | { kind: "senses"; filters: Record<string, string>; limit?: number; cursor?: string }
   | { kind: "search"; q: string; filters: Record<string, string>; limit?: number; cursor?: string }
-  | { kind: "sense" | "history" | "entry"; id: string };
+  | { kind: "sense" | "history" | "entry"; id: string }
+  | { kind: "decision"; id: string; body: DecisionRequest };
 
 export type OwnerResult = { status: number; body: unknown; retryAfter?: string };
 
@@ -46,6 +48,10 @@ function target(call: OwnerCall): { method: "GET" | "POST"; path: string; body?:
     case "summary": return { method: "GET", path: `${base}/summary` };
     case "senses": return { method: "GET", path: `${base}/senses${query(call.filters, call.limit, call.cursor)}` };
     case "search": return { method: "POST", path: `${base}/senses/search${query(call.filters, call.limit, call.cursor)}`, body: { q: call.q } };
+    case "decision": {
+      if (!ID.test(call.id) || call.id.startsWith("ZE-")) throw new RangeError("id");
+      return { method: "POST", path: `${base}/senses/${call.id}/decision`, body: call.body };
+    }
     case "sense": case "history": case "entry": {
       if (!ID.test(call.id)) throw new RangeError("id");
       const path = call.kind === "entry" ? `${base}/entries/${call.id}` : `${base}/senses/${call.id}${call.kind === "history" ? "/history" : ""}`;
@@ -108,6 +114,13 @@ export async function callOwnerApi(session: StudioSession, call: OwnerCall): Pro
       return genericError(401);
     }
     if (!response.ok) {
+      if (call.kind === "decision") {
+        // Writes get the specific, bounded reasons (a conflict names the current version), never the raw upstream body.
+        let parsed: unknown = null;
+        try { parsed = await readCapped(response); } catch { /* generic below */ }
+        const safe = safeWriteError(response.status, parsed);
+        if (safe) return { status: safe.status, body: safe.body };
+      }
       const error = genericError(response.status);
       const retry = response.headers.get("retry-after");
       return retry && /^[0-9]{1,5}$/.test(retry) ? { ...error, retryAfter: retry } : error;
