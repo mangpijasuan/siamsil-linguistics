@@ -1,4 +1,4 @@
-const FILTERS = ["status", "review_status", "usage_tier", "source_id", "entry_type", "part_of_speech", "domain"];
+const FILTERS = ["status", "review_status", "usage_tier", "source_id", "entry_type", "part_of_speech", "domain", "approval_currency"];
 
 /** Filters, limit and cursor from a URL; anything else (including text) is refused, never echoed. */
 export function listParams(url: string): { filters: Record<string, string>; limit?: number; cursor?: string } | null {

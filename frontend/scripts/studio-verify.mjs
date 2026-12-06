@@ -1,7 +1,7 @@
 // Security checks for the owner's Studio against a RUNNING local stack: the Studio on :3070, the API on :8001 and the mock
 // OIDC provider on :9100, with the synthetic data from backend/scripts/seed_synthetic_review_data.py (see
 // docs/OWNER_STUDIO_FRONTEND.md for the exact commands). It signs in through the real flow, then tries to misuse it.
-// Exit code 1 if any check fails. Local use only: it talks to localhost and never touches real data.
+// Run it on a freshly seeded database: the decision checks change the seeded senses. Exit code 1 if any check fails. Local use only: it talks to localhost and never touches real data.
 // Security checks against running Studio (3070), API (8001) and mock provider (9100).
 const BASE = "http://127.0.0.1:3070";
 const out = []; const check = (name, ok, extra = "") => { out.push(`${ok ? "PASS" : "FAIL"} ${name}${extra ? " — " + extra : ""}`); };
@@ -121,6 +121,42 @@ check("the flow is single use (state was consumed by the failed attempt)", r.sta
   check("an oversized body without a Content-Length is refused", r1.status === 422);
   const r2 = await fetch(`${BASE}/studio/api/senses/search`, { method: "POST", body: JSON.stringify({ q: "x".repeat(50_000) }), headers: { "content-type": "application/json", "x-studio-request": "1", origin: BASE } });
   check("an unauthenticated oversized body is refused before it is read", r2.status === 401 || r2.status === 422 || r2.status === 413);
+  await fetch(`${BASE}/studio/logout`, { method: "POST", headers: { ...h, "x-studio-request": "1", origin: BASE } });
+}
+
+// 11 decisions through the BFF: shape, CSRF, idempotency, conflicts, and no way to publish
+{
+  const { jar } = await signIn(); const h = { cookie: cookieHeader(jar) };
+  const detail = async (id) => (await (await fetch(`${BASE}/studio/api/senses/${id}`, { headers: h })).json());
+  const decide = (id, body, extra = {}) => fetch(`${BASE}/studio/api/senses/${id}/decision`, { method: "POST", body: JSON.stringify(body), headers: { ...h, "content-type": "application/json", "x-studio-request": "1", origin: BASE, ...extra } });
+  const target = "ZS-800030"; // a seeded, untouched sense
+  const before = await detail(target);
+  const base = { expected_row_version: before.row_version, expected_content_hash: before.content_hash };
+  let r = await decide(target, { ...base, action: "approve", idempotency_key: "key-approve-0001" }, { origin: "https://evil.example" });
+  check("a decision from another origin is refused", r.status === 403);
+  r = await fetch(`${BASE}/studio/api/senses/${target}/decision`, { method: "POST", body: "{}", headers: { ...h, "content-type": "application/json", origin: BASE } });
+  check("a decision without the custom header is refused", r.status === 403);
+  for (const [name, body] of [["publish", { ...base, action: "publish", idempotency_key: "key-publish-0001" }], ["unknown field", { ...base, action: "approve", idempotency_key: "key-extra-00001", ids: ["ZS-800031"] }], ["reject without a reason", { ...base, action: "reject", idempotency_key: "key-noreason-01" }], ["bad hash", { ...base, expected_content_hash: "nope", action: "approve", idempotency_key: "key-badhash-001" }]]) {
+    r = await decide(target, body); const t = await r.text();
+    check(`${name} is refused before reaching the API`, r.status === 422 && !t.includes("publish"));
+  }
+  r = await fetch(`${BASE}/studio/api/senses/${target}/decision?x=1`, { method: "POST", body: JSON.stringify({ ...base, action: "approve", idempotency_key: "key-query-00001" }), headers: { ...h, "content-type": "application/json", "x-studio-request": "1", origin: BASE } });
+  check("a decision with a query string is refused", r.status === 422);
+  check("nothing was recorded by the refused attempts", (await detail(target)).row_version === before.row_version);
+  r = await decide("ZE-800001", { ...base, action: "approve", idempotency_key: "key-entry-000001" }); check("an entry id is not a sense", r.status === 422 || r.status === 404);
+  r = await decide(target, { ...base, action: "approve", idempotency_key: "key-approve-0002" }); const first = await r.json();
+  check("approve records the decision", r.status === 200 && first.sense?.status === "approved" && first.sense?.approval_currency === "current" && priv(r));
+  r = await decide(target, { ...base, action: "approve", idempotency_key: "key-approve-0002" }); const again = await r.json();
+  check("the same action key replays the first outcome without writing again", r.status === 200 && again.replayed === true && again.sense.row_version === first.sense.row_version);
+  r = await decide(target, { ...base, action: "approve", idempotency_key: "key-approve-0003" }); const stale = await r.json();
+  check("an old version is a conflict that names the current version, not text", r.status === 409 && ["version_conflict", "content_conflict"].includes(stale.error.code) && stale.error.details?.[0]?.current_row_version === first.sense.row_version);
+  r = await decide(target, { expected_row_version: first.sense.row_version, expected_content_hash: first.sense.content_hash, action: "approve", idempotency_key: "key-approve-0004" }); const twice = await r.json();
+  check("approving an already-current approval is refused", r.status === 409 && twice.error.code === "illegal_transition");
+  r = await decide(target, { expected_row_version: first.sense.row_version, expected_content_hash: first.sense.content_hash, action: "reject", reason: "synthetic reason", idempotency_key: "key-reject-0001" }); const rej = await r.json();
+  check("reject with a reason records it", r.status === 200 && rej.sense.status === "rejected");
+  const other = "ZS-800031"; const o = await detail(other);
+  r = await decide(other, { expected_row_version: o.row_version, expected_content_hash: o.content_hash, action: "defer", reason: "synthetic", idempotency_key: "key-defer-00001" }); const d = await r.json();
+  check("defer with a reason records it", r.status === 200 && d.sense.status === "deferred");
   await fetch(`${BASE}/studio/logout`, { method: "POST", headers: { ...h, "x-studio-request": "1", origin: BASE } });
 }
 
