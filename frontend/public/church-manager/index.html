@@ -6,29 +6,33 @@
 <title>Church Hub — Siamsil Technologies, Inc.</title>
 <meta name="description" content="Church members, giving, attendance, events and discipleship classes in one place. Developed by Siamsil Technologies, Inc.">
 <meta name="author" content="Siamsil Technologies, Inc.">
-<meta name="theme-color" content="#08243b">
+<meta name="theme-color" content="#183153">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
+<script src="theme.js"></script>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="siamsil-theme.css">
 <script src="qr.js" defer></script>
 <script src="learning.js" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body>
+<a class="skip-link" href="#screen">Skip to content</a>
 <header class="app-header">
   <div class="masthead">
-    <a class="brand" href="#home"><span id="brand-icon" class="brand-icon"></span><span class="brand-text">CHURCH <b>HUB</b><small class="byline">by Siamsil Technologies, Inc.</small></span></a>
+    <a class="brand" href="#home" aria-label="Siamsil Church Hub home"><img class="brand-lockup" src="brand.svg" alt="Siamsil"><span class="brand-text">Church Hub<small class="byline">Ministry workspace</small></span></a>
     <strong id="screen-title">CHURCH HOME</strong>
-    <div class="session"><span id="sample" class="sample">SAMPLE DATA · FICTIONAL</span><span class="session-date" id="session-date"></span></div>
+    <div class="session"><span id="sample" class="sample">SAMPLE DATA · FICTIONAL</span><span class="session-date" id="session-date"></span><a class="literature-link" href="/">Siamsil Literature ↗</a></div>
   </div>
-  <div class="nav-row"><nav id="navigation" aria-label="Main navigation"></nav><span class="club" id="club"></span></div>
 </header>
-<main id="screen"></main>
+<div class="church-shell">
+  <aside class="nav-row"><div class="church-context"><span class="nav-kicker">CHURCH WORKSPACE</span><strong class="club" id="club"></strong></div><nav id="navigation" aria-label="Church Hub navigation"></nav><div class="nav-private">Browser-local records<br><a href="/workspace#ws-appearance">Appearance settings ↗</a></div></aside>
+  <div class="church-content"><main id="screen" tabindex="-1"></main><footer id="app-footer" class="app-footer"></footer></div>
+</div>
 <div class="toast" id="toast" role="status" hidden></div>
 <dialog id="dialog"><div id="dialog-content"></div></dialog>
 <section id="print-sheet"></section>
-<footer id="app-footer" class="app-footer"></footer>
 <script>if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
 </body>
 </html>

@@ -6,7 +6,7 @@ const currentYear=new Date().getFullYear();
 let savedSnapshot=null;
 const uid=()=>crypto.randomUUID();
 const sum=(rows,key)=>rows.reduce((s,r)=>s+Number(r[key]||0),0);
-const COMPANY={name:'Siamsil Technologies, Inc.',short:'Siamsil',product:'Church Hub',version:'2.1.0',year:2026};
+const COMPANY={name:'Siamsil Technologies, Inc.',short:'Siamsil',product:'Church Hub',version:'2.2.0',year:2026};
 let currencyCode='USD';
 const money=cents=>{try{return new Intl.NumberFormat('en-US',{style:'currency',currency:currencyCode}).format(cents/100);}catch{return new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100);}};
 const date=value=>value?new Date(value+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'—';
@@ -110,7 +110,8 @@ function home(){
   const present=new Set(db.attendance.filter(a=>a.date===today()).map(a=>a.member));
   const upcoming=db.events.filter(e=>e.date>=today()).sort((a,b)=>a.date.localeCompare(b.date));
   const birthdays=upcomingBirthdays(30).slice(0,6);
-  return title('Church home','Members, households and stewardship in one place',yearFilter()+btn('Record Giving','new-gift','','gold','add'))+backupBanner()+
+  return '<section class="dashboard-welcome"><div><span class="eyebrow">MINISTRY OVERVIEW</span><h1>'+esc(db.settings.church)+'</h1><p>Care for your congregation, organize ministry and steward church resources.</p><span class="dashboard-local">'+(db.sample?'Fictional sample register':'Local church register')+'</span></div><div class="dashboard-actions">'+yearFilter()+btn('Record Giving','new-gift','','gold','add')+'</div></section>'+backupBanner()+
+    '<section class="dashboard-quick" aria-label="Quick actions">'+btn('Member directory','navigate','members','secondary','people')+btn('Take attendance','navigate','attendance','secondary','check')+btn('Plan an event','navigate','events','secondary','calendar')+btn('Discipleship & study','navigate','discipleship','secondary','book')+'</section>'+
     '<div class="stats" style="--count:6">'+[
       stat('Active members',people.length,'Across '+db.settings.ministries.length+' ministries'),
       stat('Households',db.households.length,'Family records and contact details'),
@@ -221,10 +222,15 @@ function settings(){
 }
 const pages={home,members,households,giving,statements,attendance,discipleship,events,ministries,expenses,settings};
 const navigation=[['home','Home','home'],['members','Members','people'],['households','Households','home'],['giving','Giving','giving'],['statements','Statements','file'],['attendance','Attendance','check'],['discipleship','Discipleship','book'],['events','Events','calendar'],['ministries','Ministries','people'],['expenses','Expenses','giving'],['settings','Settings','settings']];
+const navGroups=[['Overview',['home']],['Congregation',['members','households','attendance']],['Ministry',['discipleship','events','ministries']],['Stewardship',['giving','statements','expenses']],['Administration',['settings']]];
 function hydrate(root){root.querySelectorAll('[data-qr]').forEach(node=>{node.innerHTML=window.makeMemberQR(node.dataset.qr);});}
 function render(){
   currencyCode=db.settings.currency||'USD';
-  $('navigation').innerHTML=navigation.map(([page,label,glyph])=>'<a href="#'+page+'"'+(page===state.page?' class="active" aria-current="page"':'')+'>'+icon(glyph)+esc(label)+(page==='members'?'<span class="badge">'+db.members.length+'</span>':'')+'</a>').join('');
+  const nav=$('navigation'), previousScroll=nav.scrollLeft;
+  nav.innerHTML=navGroups.map(([group,keys])=>'<div class="nav-group"><span class="nav-group-label">'+esc(group)+'</span>'+keys.map(key=>{const [page,label,glyph]=navigation.find(item=>item[0]===key);return '<a href="#'+page+'"'+(page===state.page?' class="active" aria-current="page"':'')+'>'+icon(glyph)+esc(label)+(page==='members'?'<span class="badge">'+db.members.length+'</span>':'')+'</a>';}).join('')+'</div>').join('');
+  nav.scrollLeft=previousScroll;
+  const active=nav.querySelector('[aria-current="page"]');
+  if(active&&nav.scrollWidth>nav.clientWidth){const bounds=nav.getBoundingClientRect(), item=active.getBoundingClientRect();if(item.right>bounds.right)nav.scrollLeft+=item.right-bounds.right;else if(item.left<bounds.left)nav.scrollLeft-=bounds.left-item.left;}
   $('screen-title').textContent=state.page==='home'?'CHURCH HOME':navigation.find(n=>n[0]===state.page)[1].toUpperCase();
   $('sample').hidden=!db.sample;
   $('session-date').textContent=date(today());
@@ -234,7 +240,7 @@ function render(){
   renderFooter();
 }
 function renderFooter(){
-  $('app-footer').innerHTML='<span>&copy; '+COMPANY.year+' <strong>'+esc(COMPANY.name)+'</strong> · '+esc(COMPANY.product)+' v'+COMPANY.version+'</span><button type="button" class="record-link" data-action="about">About</button>';
+  $('app-footer').innerHTML='<span>&copy; '+COMPANY.year+' <strong>'+esc(COMPANY.name)+'</strong> · '+esc(COMPANY.product)+' v'+COMPANY.version+'</span><a class="record-link" href="/workspace#ws-appearance">Appearance</a><button type="button" class="record-link" data-action="about">About</button>';
 }
 function route(){
   const page=location.hash.slice(1);
@@ -506,5 +512,5 @@ window.addEventListener('storage',event=>{
     try{const fresh=JSON.parse(event.newValue);if(validBackup(fresh)){db=normalize(fresh);savedSnapshot=event.newValue;render();notice('Records refreshed from another tab.');}}catch{}
   }
 });
-$('brand-icon').innerHTML=icon('church');
+document.querySelector('.skip-link')?.addEventListener('click',event=>{event.preventDefault();$('screen').focus();});
 route();
