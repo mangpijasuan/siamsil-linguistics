@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
   DEFAULT_DIRECTION,
   isCurrentLookup,
+  isLongText,
   languageOptions,
   languages,
   matchProvenance,
@@ -108,4 +109,13 @@ test("source and review badges never promote an unreviewed or flagged match", ()
   assert.deepEqual(matchProvenance({ source: "daily_use", verified: true, flagged: true }), { source: "Daily-use phrase", status: "Needs review" });
   assert.deepEqual(matchProvenance({ source: "parallel_corpus", verified: false }), { source: "Corpus example", status: "Unreviewed" });
   assert.deepEqual(matchProvenance({ source: "bible", verified: false }), { source: "Bible", status: "Published text" });
+});
+
+test("longer text is told apart from words and short phrases", () => {
+  assert.equal(isLongText("water"), false);
+  assert.equal(isLongText("good morning"), false);
+  assert.equal(isLongText("one two three four five six seven eight"), false);
+  assert.equal(isLongText("one two three four five six seven eight nine"), true);
+  assert.equal(isLongText("x".repeat(61)), true);
+  assert.equal(isLongText("   "), false);
 });

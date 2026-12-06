@@ -75,6 +75,9 @@ export default function SpellingSuggestions({
   const changes = current?.suggestions.filter((item) => item.mode === "replace") ?? [];
   const flags = current?.suggestions.filter((item) => item.mode === "flag") ?? [];
   const actionable = current !== null && changes.length > 0 && current.suggested !== value && !ignored;
+  // Say nothing until there is something to say: not while loading, and not when no rules are configured or approved.
+  const hasSomething = error || actionable || (flags.length > 0 && !ignored) || (undoValue !== null && value === undoValue.after);
+  if (!hasSomething) return null;
 
   return (
     <div role="region" aria-label="Zomi Standard Form spelling assistance" style={{
@@ -85,8 +88,6 @@ export default function SpellingSuggestions({
       <strong>Zomi Standard Form</strong>
       {current?.standard_version && <span style={{ color: "var(--gray)", marginLeft: 6 }}>v{current.standard_version}</span>}
       {error && <p role="status" style={{ margin: "5px 0 0" }}>Spelling suggestions are temporarily unavailable. Your text is unchanged.</p>}
-      {!error && current?.status === "no_approved_rules" && <p style={{ margin: "5px 0 0", color: "var(--gray)" }}>No spelling rules have been approved yet. Your text is unchanged.</p>}
-      {!error && current?.status === "not_configured" && <p style={{ margin: "5px 0 0", color: "var(--gray)" }}>Standard spelling rules are not configured.</p>}
       {!error && actionable && (
         <div style={{ marginTop: 5 }}>
           <span>{changes.length} reviewed spelling suggestion{changes.length === 1 ? "" : "s"}: </span>

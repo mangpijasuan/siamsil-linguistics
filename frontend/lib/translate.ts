@@ -77,6 +77,15 @@ export function orientPair<T extends { english: string; zomi: string }>(
 }
 
 /** URL for a lookup. The default direction is written out too, so links stay unambiguous. */
+/**
+ * Stored matches are for words and short phrases. A longer text (more than 60 characters or 8 words) will not have one, so
+ * the page says so and points to machine translation instead of suggesting a single-word search.
+ */
+export function isLongText(text: string): boolean {
+  const value = text.trim();
+  return value.length > 60 || value.split(/\s+/).filter(Boolean).length > 8;
+}
+
 export function translateHref(query: string, direction: Direction): string {
   const value = query.trim();
   const params = new URLSearchParams();
