@@ -39,10 +39,12 @@ html[data-app-theme="dark"] .tr-workbench-page .tr-language-pill[aria-pressed="t
 .tr-workbench-page .tr-submit:hover:not(:disabled) { background: #f4ce65; }
 .tr-workbench-page .tr-submit:disabled { background: var(--ds-surface-2); color: var(--ds-ink-3) !important; }
 .tr-workbench-page .tr-output-placeholder, .tr-workbench-page .tr-empty-text { font-size: 15px; color: var(--ds-ink-2); line-height: 1.6; overflow-wrap: anywhere; }
-.tr-workbench-page .tr-output-text { color: var(--ds-ink); font-size: clamp(20px,2.2vw,28px); line-height: 1.5; font-weight: 600; overflow-wrap: anywhere; white-space: pre-wrap; margin: 0 0 14px; }
-.tr-workbench-page .tr-matched-source { color: var(--ds-ink-2); font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; margin-bottom: 12px; }
-.tr-workbench-page .tr-output-provenance { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; }
-.tr-workbench-page .tr-match-note, .tr-workbench-page .tr-reference { color: var(--ds-ink-2); font-size: 12px; overflow-wrap: anywhere; }
+/* The translation itself is reading text, not a heading: a sentence or a Bible verse stays at 18–20px. */
+.tr-workbench-page .tr-output-text { color: var(--ds-ink); font-size: clamp(18px,1.4vw,20px); line-height: 1.55; font-weight: 600; overflow-wrap: anywhere; white-space: pre-wrap; margin: 0 0 10px; }
+.tr-workbench-page .tr-matched-source { color: var(--ds-ink-2); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; margin: 0 0 8px; }
+.tr-workbench-page .tr-output-provenance { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; }
+.tr-workbench-page .tr-match-note, .tr-workbench-page .tr-reference { color: var(--ds-ink-2); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.tr-workbench-page .tr-output-provenance .tr-chip, .tr-workbench-page .tr-exp-head .tr-chip { font-size: 12px; line-height: 1.3; }
 .tr-workbench-page .tr-output-actions { display: flex; justify-content: flex-end; align-items: center; padding-top: 12px; margin-top: auto; border-top: 1px solid var(--ds-line); }
 .tr-workbench-page .tr-action { min-height: 40px; border-color: var(--ds-line); background: var(--ds-surface); color: var(--ds-ink); }
 .tr-workbench-page .tr-action:hover { border-color: #D4AF37; }
@@ -62,7 +64,9 @@ html[data-app-theme="dark"] .tr-workbench-page .tr-chip-unverified, html[data-ap
 .tr-workbench-page .tr-exp-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--ds-ink-2); font-size: 12px; margin-bottom: 8px; }
 .tr-workbench-page .tr-exp-switch { min-height: 40px; padding: 8px 12px; border: 1px solid var(--ds-line); border-radius: 8px; background: var(--ds-surface-2); color: var(--ds-ink); }
 .tr-workbench-page .tr-exp-note { color: var(--ds-ink-2); overflow-wrap: anywhere; }
-.tr-workbench-page .tr-exp-text { overflow-wrap: anywhere; }
+.tr-workbench-page .tr-exp-text { font-size: clamp(18px,1.4vw,20px); line-height: 1.55; font-weight: 600; margin: 0 0 10px; overflow-wrap: anywhere; }
+.tr-workbench-page .tr-exp-note { margin-top: 0; font-size: 13px; line-height: 1.5; }
+.tr-workbench-page .tr-exp-model { margin-top: 4px; font-size: 12px; line-height: 1.4; }
 .tr-workbench-page .tr-workbench-starters { margin-top: 20px; padding: 0 0 10px; }
 .tr-workbench-page .word-section-label { color: var(--ds-ink-2); font-size: 12px; letter-spacing: .08em; margin: 16px 0 8px; }
 .tr-workbench-page .tr-suggestion { background: var(--ds-surface); color: var(--ds-ink); border-color: var(--ds-ink-3); min-height: 36px; }
