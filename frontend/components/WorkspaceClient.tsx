@@ -89,7 +89,7 @@ export default function WorkspaceClient() {
     <div className="ws">
       <header className="ws-header">
         <p className="ws-eyebrow">My Workspace</p>
-        <h1 className="font-playfair">Your Zomi, in one place</h1>
+        <h1 className="font-playfair">Your personal workspace</h1>
         <p className="ws-lede">
           Saved words, searches, Bible bookmarks and learning progress. Everything here is kept <strong>in this browser only</strong>:
           Siamsil has no copy, and accounts with sync are not available yet.
@@ -159,7 +159,7 @@ export default function WorkspaceClient() {
           )}
         </Section>
 
-        <Section id="ws-bible" title="Bible" action={<Link href="/bible">Open Bible →</Link>}>
+        <Section id="ws-bible" title="Reading" action={<Link href="/bible">Open Bible →</Link>}>
           {recentChapters.length === 0 && bookmarks.length === 0 && notes.length === 0
             ? <Empty>Chapters you read, verses you bookmark and notes you write in the Bible reader appear here.</Empty> : (
               <>
@@ -211,6 +211,14 @@ export default function WorkspaceClient() {
             </div>
           )}
         </Section>
+      </div>
+
+      <h2 className="ws-section-heading">Library, publishing & account</h2>
+      <div className="ws-grid ws-account-grid">
+        <Section id="ws-library" title="My Library" action={<Link href="/library">Browse library →</Link>}><Empty>Purchased and saved books will appear here when personal libraries are available. Explore the free collection today.</Empty></Section>
+        <Section id="ws-publications" title="My Publications" action={<Link href="/publisher">Publisher →</Link>}><Empty>Author manuscript management and publication history are in development.</Empty></Section>
+        <Section id="ws-subscription" title="Subscription" action={<Link href="/pricing">View plans →</Link>}><p className="ws-empty">You have access to the free public tools. Starter and Pro billing through Siamsil Pay is not active yet.</p></Section>
+        <Section id="ws-account" title="Account" action={<Link href="/signin">Account information →</Link>}><Empty>This workspace is stored locally in your browser. Account registration, security settings and sync are not available yet.</Empty></Section>
       </div>
 
       <section className="ws-panel ws-data" aria-labelledby="ws-data">

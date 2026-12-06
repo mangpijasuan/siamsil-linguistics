@@ -33,7 +33,7 @@ export const SITE_URL = siteUrl(process.env.SIAMSIL_SITE_URL);
 
 export const SITE_NAME = "Siamsil";
 export const SITE_DESCRIPTION =
-  "Zomi dictionary, Zomi–English translation, the Zomi Bible, and lessons. The digital home for the Zomi language.";
+  "Siamsil Literature: Zomi dictionary, translation, Bible, learning and digital libraries, with publishing and a bookstore in development.";
 
 /** Pages worth indexing. Profile is device-local and personal, so it is left out. */
 export const PUBLIC_PAGES: { path: string; changeFrequency: ChangeFrequency; priority: number }[] = [
@@ -49,6 +49,9 @@ export const PUBLIC_PAGES: { path: string; changeFrequency: ChangeFrequency; pri
   { path: "/chat", changeFrequency: "monthly", priority: 0.4 },
   { path: "/services", changeFrequency: "monthly", priority: 0.5 },
   { path: "/products", changeFrequency: "monthly", priority: 0.5 },
+  { path: "/publisher", changeFrequency: "monthly", priority: 0.5 },
+  { path: "/bookstore", changeFrequency: "monthly", priority: 0.5 },
+  { path: "/pricing", changeFrequency: "monthly", priority: 0.5 },
 ];
 
 export function robotsPolicy(site: string | null): RobotsPolicy {
