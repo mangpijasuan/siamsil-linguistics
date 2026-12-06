@@ -108,3 +108,48 @@ export function swapState(
   const target = shownTarget?.trim();
   return { text: target ? target : text, direction: next };
 }
+
+/**
+ * Splits text into sentence-sized pieces for machine translation, so a long
+ * paragraph is sent in small requests instead of one that times out. Keeps the
+ * original wording; pieces longer than `max` are split at word boundaries.
+ */
+export function splitSentences(text: string, max = 220): string[] {
+  const pieces = text
+    .replace(/\r\n?/g, "\n")
+    .split(/(?<=[.!?…])\s+|\n+/)
+    .map((piece) => piece.trim())
+    .filter(Boolean);
+  const out: string[] = [];
+  for (const piece of pieces) {
+    if (piece.length <= max) {
+      out.push(piece);
+      continue;
+    }
+    let line = "";
+    for (const word of piece.split(/\s+/)) {
+      if (line && line.length + 1 + word.length > max) {
+        out.push(line);
+        line = word;
+      } else {
+        line = line ? `${line} ${word}` : word;
+      }
+    }
+    if (line) out.push(line);
+  }
+  return out;
+}
+
+const ENGLISH_WORDS = new Set([
+  "the", "and", "of", "to", "in", "is", "are", "was", "were", "that", "this", "it", "for", "with",
+  "you", "he", "she", "we", "they", "have", "has", "not", "but", "be", "on", "as", "at", "by",
+  "good", "morning", "thank", "thanks", "hello", "please", "what", "where", "how", "my", "your",
+]);
+
+/** True when the text is clearly English (common English words), used to warn about a wrong direction. */
+export function looksEnglish(text: string): boolean {
+  const words = text.toLowerCase().match(/[a-z']+/g) ?? [];
+  if (words.length === 0) return false;
+  const hits = words.filter((word) => ENGLISH_WORDS.has(word)).length;
+  return hits >= 1 && hits / words.length >= 0.3;
+}

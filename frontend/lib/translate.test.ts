@@ -5,6 +5,8 @@ import {
   DEFAULT_DIRECTION,
   isCurrentLookup,
   isLongText,
+  looksEnglish,
+  splitSentences,
   languageOptions,
   languages,
   matchProvenance,
@@ -118,4 +120,21 @@ test("longer text is told apart from words and short phrases", () => {
   assert.equal(isLongText("one two three four five six seven eight nine"), true);
   assert.equal(isLongText("x".repeat(61)), true);
   assert.equal(isLongText("   "), false);
+});
+
+test("long text is split into sentence-sized pieces without losing words", () => {
+  assert.deepEqual(splitSentences("One. Two! Three?"), ["One.", "Two!", "Three?"]);
+  assert.deepEqual(splitSentences("first line\nsecond line"), ["first line", "second line"]);
+  const long = Array.from({ length: 100 }, (_, i) => `w${i}`).join(" ");
+  const pieces = splitSentences(long, 50);
+  assert.ok(pieces.every((piece) => piece.length <= 50));
+  assert.equal(pieces.join(" "), long);
+  assert.deepEqual(splitSentences("   "), []);
+});
+
+test("English text is recognised; placeholder text is not", () => {
+  assert.equal(looksEnglish("good morning"), true);
+  assert.equal(looksEnglish("Thank you for the water"), true);
+  assert.equal(looksEnglish("ZOMI_PLACEHOLDER another_one"), false);
+  assert.equal(looksEnglish(""), false);
 });

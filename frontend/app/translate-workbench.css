@@ -120,3 +120,9 @@ html[data-app-theme="dark"] .tr-workbench-page .tr-chip-unverified, html[data-ap
 .tr-workbench-page .tr-exp-actions .tr-exp-save.saved { color: var(--ds-gold-ink); border-color: #D4AF37; }
 /* The dark appearance had the character count at #55657d on navy, below 4.5:1 (found by an axe run). */
 html[data-app-theme="dark"] .tr-workbench-page .tr-count { color: var(--ds-ink-2); }
+
+.tr-workbench-page .tr-direction-hint { margin: 6px 0 0; padding: 8px 10px; border: 1px solid var(--border, #d8d2c4); border-radius: 10px; font-size: 13px; line-height: 1.45; background: var(--surface, transparent); }
+.tr-workbench-page .tr-direction-hint .tr-link { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; text-decoration: underline; }
+
+.tr-workbench-page .tr-output-panel .tr-exp { margin-top: 12px; }
+.tr-workbench-page .tr-exp-auto { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 13px; color: var(--ds-ink-2); }
