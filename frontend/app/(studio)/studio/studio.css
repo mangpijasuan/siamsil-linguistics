@@ -136,3 +136,20 @@ html:has(.studio-root) { scroll-padding-top: 84px; }
 .studio-diff-empty { color: var(--ds-ink-3); font-style: italic; }
 @media (max-width: 640px) { .studio-edit-pair { grid-template-columns: 1fr; } .studio-diff-table { font-size: 13px; } .studio-diff-table tbody th { width: 28%; } }
 @media (forced-colors: active) { .studio-diff-removed, .studio-diff-added { background: none; forced-color-adjust: auto; } }
+
+/* ── Keyboard shortcuts (RC-5d) ──────────────────────────────────────────────────────────────────────────────────── */
+.studio-shortcuts { width: min(560px, calc(100vw - 32px)); }
+.studio-check { display: flex; align-items: center; gap: 10px; margin: 12px 0; font-weight: 600; min-height: 44px; }
+.studio-check input { width: 22px; height: 22px; }
+.studio-shortcut-table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+.studio-shortcut-table caption { text-align: start; padding-bottom: 6px; }
+.studio-shortcut-table th, .studio-shortcut-table td { padding: 6px 8px; border-bottom: 1px solid var(--ds-line); text-align: start; vertical-align: middle; }
+.studio-shortcut-table tbody th { font-weight: 500; }
+.studio-key-input { width: 3.2em; min-height: 40px; text-align: center; font: inherit; font-weight: 700; border: 1px solid var(--ds-ink-3); border-radius: 8px; background: var(--ds-surface); color: var(--ds-ink); }
+.studio-key-input[aria-invalid="true"] { border-color: var(--ds-red); }
+.studio-key-error { display: block; margin: 4px 0 0; font-size: 12px; }
+kbd { padding: 2px 8px; border: 1px solid var(--ds-line); border-radius: 6px; background: var(--ds-surface-2); font: inherit; font-weight: 700; }
+.studio-header { flex-wrap: wrap; gap: 8px 12px; }
+.studio-header .studio-title { min-width: 0; }
+@media (max-width: 520px) { .studio-header .studio-title { flex-basis: 100%; order: 3; } .studio-header .studio-button { padding-inline: 10px; } }
+.studio-shortcut-table .studio-key-input { width: 4em; }
