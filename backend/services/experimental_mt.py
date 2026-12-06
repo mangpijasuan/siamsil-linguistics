@@ -4,6 +4,9 @@ Serves a model exported by ml_pipeline/scripts/export_mt_serving.py: CTranslate2
 weights, the tokenizer, and serving.json. Outside development, a model is served only
 when serving.json says every training source is cleared for training. Output is always
 labelled experimental; it is never presented as a verified translation.
+
+SIAMSIL_EXPERIMENTAL_MT_DIR may be one serving folder, or a parent directory whose
+immediate children are serving folders (each with serving.json).
 """
 
 from __future__ import annotations
@@ -32,11 +35,18 @@ class ModelNotServable(RuntimeError):
 
 
 @dataclass(frozen=True)
+class ModelInfo:
+    name: str
+    version: str
+
+
+@dataclass(frozen=True)
 class Status:
     available: bool
     reason: str
     name: str | None = None
     version: str | None = None
+    systems: tuple[ModelInfo, ...] = ()
 
 
 class ExperimentalTranslator:
@@ -81,6 +91,22 @@ def read_serving(model_dir: Path) -> dict[str, Any]:
     return serving
 
 
+def discover_model_dirs(root: Path) -> list[Path]:
+    """One serving folder, or each immediate child that has serving.json."""
+    if (root / "serving.json").is_file():
+        return [root]
+    if not root.is_dir():
+        raise ModelNotServable(f"{root} is not a model folder or models directory")
+    children = sorted(
+        path for path in root.iterdir() if path.is_dir() and (path / "serving.json").is_file()
+    )
+    if not children:
+        raise ModelNotServable(
+            f"{root} has no serving.json and no child folders with serving.json"
+        )
+    return children
+
+
 def load(model_dir: Path) -> ExperimentalTranslator:
     serving = read_serving(model_dir)
     import ctranslate2
@@ -91,19 +117,45 @@ def load(model_dir: Path) -> ExperimentalTranslator:
 
 
 @lru_cache(maxsize=1)
-def _loaded() -> tuple[ExperimentalTranslator | None, Status]:
-    model_dir = get_settings().experimental_mt_dir
-    if model_dir is None:
-        return None, Status(False, "Experimental machine translation is not enabled.")
+def _loaded() -> tuple[dict[str, ExperimentalTranslator], Status]:
+    model_root = get_settings().experimental_mt_dir
+    if model_root is None:
+        return {}, Status(False, "Experimental machine translation is not enabled.")
     try:
-        translator = load(model_dir)
+        dirs = discover_model_dirs(model_root)
+        translators = {}
+        errors: list[str] = []
+        for path in dirs:
+            try:
+                model = load(path)
+            except ModelNotServable as error:
+                errors.append(f"{path.name}: {error}")
+                continue
+            if model.name in translators:
+                errors.append(f"duplicate model name {model.name!r}")
+                continue
+            translators[model.name] = model
+        if not translators:
+            detail = "; ".join(errors) if errors else "no models loaded"
+            return {}, Status(False, f"The experimental model cannot be served: {detail}.")
+        systems = tuple(ModelInfo(name=m.name, version=m.version) for m in translators.values())
+        # Stable default: first by name (bible before everyday for the usual folder names).
+        default = next(iter(sorted(translators.values(), key=lambda m: m.name)))
+        note = "Experimental machine translation is available."
+        if errors:
+            note = f"{note} Some models were skipped ({'; '.join(errors)})."
+        return translators, Status(True, note, default.name, default.version, systems)
     except ModelNotServable as error:
-        return None, Status(False, f"The experimental model cannot be served: {error}.")
-    return translator, Status(True, "Experimental machine translation is available.", translator.name, translator.version)
+        return {}, Status(False, f"The experimental model cannot be served: {error}.")
 
 
-def get_translator() -> ExperimentalTranslator | None:
-    return _loaded()[0]
+def get_translator(system: str | None = None) -> ExperimentalTranslator | None:
+    translators, status = _loaded()
+    if not translators:
+        return None
+    if system is None:
+        return translators[status.name] if status.name else None
+    return translators.get(system)
 
 
 def status() -> Status:

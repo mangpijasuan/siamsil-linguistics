@@ -6,15 +6,14 @@ import type { BibleVersionBook, BibleVersionInfo } from "@/lib/api";
 import { pushRecentChapter, readRecentChapters } from "@/lib/localData";
 import type { RecentChapter } from "@/lib/localData";
 import { useReadingPreferences } from "@/lib/bible/hooks";
-import { bibleHref, bookLabel, filterBooks, NO_COMPARE, readingModeTargets } from "@/lib/bible/references";
+import { bibleHref, bookLabel, filterBooks, NO_COMPARE, readingModeTargets, companionForPrimaryChange } from "@/lib/bible/references";
 import type { ChapterRef } from "@/lib/bible/references";
 import { stepFontSize } from "@/lib/bible/preferences";
-import type { ReadingPreferences } from "@/lib/bible/preferences";
 import ReadingSettings from "./ReadingSettings";
 import ReadingProgress from "./ReadingProgress";
 import SavedPanel from "./SavedPanel";
 import Sheet from "./Sheet";
-import { BookmarkIcon, ChevronDown, ChevronLeft, ChevronRight, MoonIcon, SearchIcon, SepiaIcon, SettingsIcon, SunIcon } from "./icons";
+import { BookmarkIcon, ChevronDown, ChevronLeft, ChevronRight, CloseIcon, SearchIcon, SettingsIcon } from "./icons";
 
 type Props = {
   versions: BibleVersionInfo[];
@@ -29,7 +28,6 @@ type Props = {
 
 type Panel = "books" | "versions" | "settings" | "saved" | null;
 
-const THEME_ORDER: ReadingPreferences["theme"][] = ["light", "sepia", "dark"];
 
 export default function BibleToolbar({ versions, version, compare, books, book, chapter, previous, next }: Props) {
   const [panel, setPanel] = useState<Panel>(null);
@@ -65,9 +63,6 @@ export default function BibleToolbar({ versions, version, compare, books, book, 
     setFocusMode(next);
   };
 
-  const currentTheme = prefs.theme === "system" ? null : prefs.theme;
-  const nextTheme = THEME_ORDER[(THEME_ORDER.indexOf(currentTheme ?? "light") + 1) % THEME_ORDER.length];
-  const ThemeIcon = currentTheme === "dark" ? MoonIcon : currentTheme === "sepia" ? SepiaIcon : SunIcon;
   const reference = book ? `${bookLabel(book)} ${chapter}` : "Books";
   const { zomi, english } = readingModeTargets(versions, version, compare);
   const at = { book: book?.book_id, chapter };
@@ -90,10 +85,10 @@ export default function BibleToolbar({ versions, version, compare, books, book, 
           {previous
             ? <Link href={link(previous)} className="sb-icon-btn sb-desktop" aria-label="Previous chapter" rel="prev"><ChevronLeft /></Link>
             : <span className="sb-icon-btn sb-desktop is-disabled" aria-hidden="true"><ChevronLeft /></span>}
-          <button type="button" className="sb-pill sb-pill-book" onClick={() => setPanel("books")} aria-haspopup="dialog">
+          <button type="button" className="sb-pill sb-pill-book" onClick={() => setPanel("books")} aria-haspopup="dialog" aria-expanded={panel === "books"}>
             <span className="sb-pill-text">{reference}</span> <ChevronDown />
           </button>
-          <button type="button" className="sb-pill sb-pill-version" onClick={() => setPanel("versions")} aria-haspopup="dialog"
+          <button type="button" className="sb-pill sb-pill-version" onClick={() => setPanel("versions")} aria-haspopup="dialog" aria-expanded={panel === "versions"}
             aria-label={`Versions: ${version.abbreviation.toUpperCase()}${compare ? ` with ${compare.abbreviation.toUpperCase()}` : ""}`}>
             {version.abbreviation.toUpperCase()}
             {compare && <span className="sb-pill-sub">+ {compare.abbreviation.toUpperCase()}</span>}
@@ -109,8 +104,6 @@ export default function BibleToolbar({ versions, version, compare, books, book, 
             disabled={prefs.fontSize <= 14} aria-label={`Smaller text (now ${prefs.fontSize} pixels)`}>A−</button>
           <button type="button" className="sb-icon-btn sb-desktop sb-text-btn sb-text-btn-lg" onClick={() => update({ fontSize: stepFontSize(prefs.fontSize, 1) })}
             disabled={prefs.fontSize >= 24} aria-label={`Larger text (now ${prefs.fontSize} pixels)`}>A+</button>
-          <button type="button" className="sb-icon-btn sb-desktop" onClick={() => update({ theme: nextTheme })}
-            aria-label={`Reading theme: ${currentTheme ?? "system"}. Switch to ${nextTheme}`}><ThemeIcon /></button>
           <button type="button" className="sb-icon-btn" onClick={() => setPanel("settings")} aria-haspopup="dialog" aria-label="Reading settings"><SettingsIcon /></button>
           <Link href={`/bible/search?v=${encodeURIComponent(version.id)}&compare=${encodeURIComponent(compareParam)}`} className="sb-icon-btn sb-mobile-extra" aria-label="Search the Bible"><SearchIcon /></Link>
           <button type="button" className="sb-icon-btn sb-mobile-extra" onClick={() => setPanel("saved")} aria-haspopup="dialog" aria-label="Bookmarks and notes"><BookmarkIcon /></button>
@@ -146,16 +139,42 @@ function BooksSheet({ books, book, chapter, link, onClose, versionId, comparePar
   const [query, setQuery] = useState("");
   const [openBook, setOpenBook] = useState<number | null>(book?.book_id ?? null);
   const [recent] = useState<RecentChapter[]>(() => (typeof window === "undefined" ? [] : readRecentChapters().slice(0, 6)));
-  const currentRef = useRef<HTMLLIElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const pendingFocus = useRef<number | null>(null);
   const shown = filterBooks(books, query);
 
+  const focusChapter = (id: number) => listRef.current?.querySelector<HTMLAnchorElement>(`#sb-chapters-${id} a`)?.focus();
   useEffect(() => {
-    currentRef.current?.scrollIntoView({ block: "center" });
-  }, []);
-
-  // Arrow keys move between chapter numbers in the 5-column grid.
+    if (openBook !== null && pendingFocus.current === openBook) {
+      listRef.current?.querySelector<HTMLAnchorElement>(`#sb-chapters-${openBook} a`)?.focus();
+      pendingFocus.current = null;
+    }
+  }, [openBook]);
+  const openAndFocus = (id: number) => {
+    if (openBook === id) focusChapter(id);
+    else { pendingFocus.current = id; setOpenBook(id); }
+  };
+  const changeQuery = (value: string) => {
+    setQuery(value);
+    const matches = filterBooks(books, value);
+    setOpenBook((old) => !value.trim() ? book?.book_id ?? null : matches.length === 1 ? matches[0].book_id : matches.some((item) => item.book_id === old) ? old : null);
+  };
+  const bookButtons = () => [...(listRef.current?.querySelectorAll<HTMLButtonElement>(".sb-book") ?? [])];
+  const onBookKey = (event: React.KeyboardEvent<HTMLButtonElement>, id: number) => {
+    const rows = bookButtons();
+    const index = rows.indexOf(event.currentTarget);
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      rows[Math.max(0, Math.min(rows.length - 1, index + (event.key === "ArrowDown" ? 1 : -1)))]?.focus();
+    } else if (event.key === "Enter" || event.key === "ArrowRight") {
+      event.preventDefault(); openAndFocus(id);
+    } else if (event.key === "ArrowLeft") { event.preventDefault(); setOpenBook(null); }
+  };
+  // Arrow keys follow the actual responsive grid column count.
   const onGridKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    const moves: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 5, ArrowUp: -5 };
+    const columns = getComputedStyle(event.currentTarget).gridTemplateColumns.trim().split(/\s+/).length;
+    const moves: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: columns, ArrowUp: -columns };
     if (!(event.key in moves)) return;
     const items = [...event.currentTarget.querySelectorAll<HTMLAnchorElement>("a")];
     const index = items.indexOf(document.activeElement as HTMLAnchorElement);
@@ -167,11 +186,16 @@ function BooksSheet({ books, book, chapter, link, onClose, versionId, comparePar
   const testaments: Array<["old" | "new", string]> = [["old", "Old Testament"], ["new", "New Testament"]];
   return (
     <Sheet title="Books" onClose={onClose} size="lg" initialFocus=".sb-book-search">
-      <label className="sb-field">
+      <div className="sb-book-search-wrap"><label className="sb-field">
         <span className="sr-only">Find a book</span>
-        <input className="sb-input sb-book-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)}
+        <input ref={searchRef} className="sb-input sb-book-search" type="search" value={query} onChange={(event) => changeQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); const rows = bookButtons(); rows[event.key === "ArrowDown" ? 0 : rows.length - 1]?.focus(); }
+            if (event.key === "Enter" && shown.length) { event.preventDefault(); openAndFocus(shown[0].book_id); }
+          }}
           placeholder="Find a book (Zomi or English name)" autoComplete="off" />
-      </label>
+      </label>{query && <button type="button" className="sb-book-search-clear" aria-label="Clear book search" onClick={() => { changeQuery(""); searchRef.current?.focus(); }}><CloseIcon size={18} /></button>}</div>
+      <p className="sb-picker-hint" role="status">{shown.length} books · Arrow keys to move, Enter to open</p>
       {recent.length > 0 && !query && (
         <div className="sb-recents" aria-label="Recently read">
           {recent.map((item) => (
@@ -183,7 +207,7 @@ function BooksSheet({ books, book, chapter, link, onClose, versionId, comparePar
         </div>
       )}
       {shown.length === 0 && <p className="sb-muted">No book matches “{query}”.</p>}
-      {testaments.map(([testament, label]) => {
+      <div ref={listRef}>{testaments.map(([testament, label]) => {
         const group = shown.filter((item) => item.testament === testament);
         if (!group.length) return null;
         return (
@@ -191,17 +215,18 @@ function BooksSheet({ books, book, chapter, link, onClose, versionId, comparePar
             <h3 className="sb-group-title">{label}</h3>
             <ul className="sb-books">
               {group.map((item) => {
-                const expanded = openBook === item.book_id || (query !== "" && group.length === 1);
+                const expanded = openBook === item.book_id;
                 const current = item.book_id === book?.book_id;
                 return (
-                  <li key={item.book_id} ref={current ? currentRef : undefined}>
-                    <button type="button" className={`sb-book${current ? " is-current" : ""}`} aria-expanded={expanded}
+                  <li key={item.book_id}>
+                    <button type="button" className={`sb-book${current ? " is-current" : ""}`} aria-expanded={expanded} aria-controls={expanded ? `sb-chapters-${item.book_id}` : undefined}
+                      onKeyDown={(event) => onBookKey(event, item.book_id)}
                       onClick={() => setOpenBook(expanded ? null : item.book_id)}>
-                      <span>{bookLabel(item)}</span>
-                      {item.name_local && <span className="sb-book-en">{item.name}</span>}
+                      <span className="sb-book-label">{bookLabel(item)}{item.name_local && <span className="sb-book-en">{item.name}</span>}</span>
+                      <span className="sb-book-count">{item.chapters.length} ch.</span><span className="sb-book-chevron" aria-hidden="true"><ChevronDown /></span>
                     </button>
                     {expanded && (
-                      <div className="sb-chapters" role="group" aria-label={`${bookLabel(item)} chapters`} onKeyDown={onGridKey}>
+                      <div id={`sb-chapters-${item.book_id}`} className="sb-chapters" role="group" aria-label={`${bookLabel(item)} chapters`} onKeyDown={onGridKey}>
                         {item.chapters.map((number) => {
                           const here = current && number === chapter;
                           return (
@@ -219,7 +244,7 @@ function BooksSheet({ books, book, chapter, link, onClose, versionId, comparePar
             </ul>
           </section>
         );
-      })}
+      })}</div>
     </Sheet>
   );
 }
@@ -233,31 +258,33 @@ function VersionsSheet({ versions, version, compare, book, chapter, onClose }: {
   onClose: () => void;
 }) {
   const at = { book: book?.book_id, chapter };
-  const row = (item: BibleVersionInfo, href: string, selected: boolean) => (
+  const row = (item: BibleVersionInfo, href: string | null, selected: boolean) => {
+    const content = <><span className="sb-version-abbr">{item.abbreviation.toUpperCase()}</span>
+      <span className="sb-version-name">{item.name}<span className="sb-version-lang">{item.language_name}</span>{(item.copyright || item.description) && <span className="sb-version-rights">{item.copyright || item.description}</span>}</span>
+      {selected && <span className="sb-check" aria-hidden="true">✓</span>}{!href && <span className="sb-version-status">Primary edition</span>}</>;
+    return (
     <li key={item.id}>
-      <Link href={href} className={`sb-version${selected ? " is-current" : ""}`} aria-current={selected ? "true" : undefined} onClick={onClose}>
-        <span className="sb-version-abbr">{item.abbreviation.toUpperCase()}</span>
-        <span className="sb-version-name">{item.name}<span className="sb-version-lang">{item.language_name}</span></span>
-        {selected && <span className="sb-check" aria-hidden="true">✓</span>}
-      </Link>
+      {href ? <Link href={href} className={`sb-version${selected ? " is-current" : ""}`} aria-current={selected ? "true" : undefined} onClick={onClose}>{content}</Link> : <div className="sb-version is-unavailable" aria-disabled="true">{content}</div>}
     </li>
-  );
+    );
+  };
   return (
     <Sheet title="Versions" onClose={onClose}>
+      <p className="sb-version-summary">Reading <strong>{version.abbreviation.toUpperCase()}</strong> · Alongside <strong>{compare?.abbreviation.toUpperCase() ?? "None"}</strong></p>
       <h3 className="sb-group-title">Read</h3>
       <ul className="sb-versions">
-        {versions.map((item) => row(item, bibleHref({ v: item.id, compare: compare && compare.id !== item.id ? compare.id : undefined, ...at }), item.id === version.id))}
+        {versions.map((item) => row(item, bibleHref({ v: item.id, compare: companionForPrimaryChange(version.id, compare?.id, item.id), ...at }), item.id === version.id))}
       </ul>
       <h3 className="sb-group-title">Show alongside</h3>
       <ul className="sb-versions">
         <li>
-          <Link href={bibleHref({ v: version.id, compare: NO_COMPARE, ...at })} className={`sb-version${!compare ? " is-current" : ""}`} onClick={onClose}>
+          <Link href={bibleHref({ v: version.id, compare: NO_COMPARE, ...at })} className={`sb-version${!compare ? " is-current" : ""}`} aria-current={!compare ? "true" : undefined} onClick={onClose}>
             <span className="sb-version-abbr">—</span>
             <span className="sb-version-name">None</span>
             {!compare && <span className="sb-check" aria-hidden="true">✓</span>}
           </Link>
         </li>
-        {versions.filter((item) => item.id !== version.id).map((item) => row(item, bibleHref({ v: version.id, compare: item.id, ...at }), item.id === compare?.id))}
+        {versions.map((item) => row(item, item.id === version.id ? null : bibleHref({ v: version.id, compare: item.id, ...at }), item.id === compare?.id))}
       </ul>
     </Sheet>
   );

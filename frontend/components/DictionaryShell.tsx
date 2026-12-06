@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { Fragment, useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import type { DictionaryEntry, TranslateMatch } from "@/lib/api";
 import { getDictionaryEntry, suggestDictionaryWords, suggestZomiWords } from "@/lib/api";
@@ -13,6 +13,11 @@ const EXAMPLE_WORDS = ["water", "house", "mother", "eat", "love"];
 const completeEnglish = (prefix: string) =>
   suggestDictionaryWords(prefix).then((data) => data.results.map((item) => item.source_word));
 const completeZomi = (prefix: string) => suggestZomiWords(prefix).then((data) => data.words.map((item) => item.word));
+const REFERENCE_NOTES = [
+  { title: "Headword & meaning", text: "English and Zomi, with part of speech when available." },
+  { title: "Source & review status", text: "Verified and unreviewed entries are distinguished." },
+  { title: "Save for later", text: "Keep words on this device in Workspace." },
+];
 const LETTERS = ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"];
 
 function IconSearch() {
@@ -58,9 +63,11 @@ export default function DictionaryShell({ entries, query, activeLetter, directio
   const [detailOpen, setDetailOpen] = useState(false);
   const [exampleState, setExampleState] = useState<{ entryId: number; items: TranslateMatch[] } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const mobileAlphabetRef = useRef<HTMLElement>(null);
   const { isSaved, toggle } = useSavedWords();
   const recent = useRecentSearches("dictionary");
   const letterSet = new Set(letters.map((item) => item.letter));
+  const hasLetter = (letter: string) => letter === "All" || letters.length === 0 || letterSet.has(letter);
   const selectedId = selected?.id;
   const examples = exampleState && exampleState.entryId === selectedId ? exampleState.items : [];
   const [typed, setTyped] = useState(query);
@@ -93,10 +100,29 @@ export default function DictionaryShell({ entries, query, activeLetter, directio
   }, [query]);
 
   useEffect(() => {
+    const strip = mobileAlphabetRef.current;
+    const current = strip?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (strip && current && strip.clientWidth > 0) {
+      const position = current.getBoundingClientRect().left - strip.getBoundingClientRect().left + strip.scrollLeft;
+      if (position < strip.scrollLeft || position + current.offsetWidth > strip.scrollLeft + strip.clientWidth) {
+        strip.scrollLeft = Math.max(0, position - strip.clientWidth / 2 + current.offsetWidth / 2);
+      }
+    }
+  }, [activeLetter]);
+
+  useEffect(() => {
     const handler = (e: KeyboardEvent) => { if (e.key === "Escape") setDetailOpen(false); };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, []);
+
+  const letterCount = activeLetter !== "All" ? letters.find((item) => item.letter === activeLetter)?.count : undefined;
+  // What the reference card is about: the browsed letter or search, shown above the selected entry.
+  const browsing = query
+    ? `Results for \u201c${query}\u201d \u00b7 ${entries.length} ${entries.length === 1 ? "entry" : "entries"}`
+    : activeLetter !== "All"
+      ? `Letter ${activeLetter} \u00b7 ${letterCount ?? entries.length} ${(letterCount ?? entries.length) === 1 ? "entry" : "entries"}`
+      : null;
 
   function selectEntry(entry: DictionaryEntry) {
     setSelected(entry);
@@ -129,19 +155,22 @@ export default function DictionaryShell({ entries, query, activeLetter, directio
           className="tr-langs dict-langs"
           aria-label={direction === "en-ctd" ? "English to Zomi. Switch to Zomi to English" : "Zomi to English. Switch to English to Zomi"}
         >
-          <span>{direction === "en-ctd" ? "English" : "Zomi"}</span>
-          <IconSwap />
+          <span className="dict-active-language">{direction === "en-ctd" ? "English" : "Zomi"}</span>
+          <span className="dict-swap-icon" aria-hidden="true"><IconSwap /></span>
           <span>{direction === "en-ctd" ? "Zomi" : "English"}</span>
         </Link>
+        <p className="dict-direction-note">{direction === "en-ctd" ? "English → Zomi" : "Zomi → English"} · Bidirectional lookup · <span>ISO 639-3: ctd</span></p>
 
         <div className="dict-search-row">
-          <form action="/zomidictionary" method="GET" className="dict-search-form">
+          <form action="/zomidictionary" method="GET" className="dict-search-form" role="search" aria-label="Dictionary lookup">
             <span className="dict-search-icon"><IconSearch /></span>
             <input
               name="q"
+              id="dictionary-query"
               type="search"
               defaultValue={query}
               placeholder="Search English or Zomi…"
+              aria-label={direction === "en-ctd" ? "Search English headwords" : "Search Zomi words"}
               className="dict-search-input"
               list="dict-word-completions"
               autoComplete="off"
@@ -156,10 +185,11 @@ export default function DictionaryShell({ entries, query, activeLetter, directio
             {direction === "ctd-en" && <input type="hidden" name="dir" value="ctd-en" />}
             {activeLetter !== "All" && <input type="hidden" name="letter" value={activeLetter} />}
             {query && (
-              <Link href="/zomidictionary" className="dict-search-clear" aria-label="Clear">
+              <Link href={hrefFor({ q: "", letter: "All" })} className="dict-search-clear" aria-label="Clear search">
                 <IconClose />
               </Link>
             )}
+            <button type="submit" className="dict-primary-submit">Search</button>
           </form>
 
         </div>
@@ -170,16 +200,18 @@ export default function DictionaryShell({ entries, query, activeLetter, directio
 
         {/* ── Word list ── */}
         <div className="dict-list-col" ref={listRef}>
-          {/* Alphabet strip (horizontal on mobile, hidden on desktop — replaced by A-Z rail) */}
-          <div className="alpha-strip dict-alpha-strip-mobile">
+          {/* All | A–Z index: one bar above the results. On a phone it scrolls sideways; from tablet width it wraps and
+              stays pinned, so every letter is reachable at any window height (the old vertical rail was clipped). */}
+          <nav className="alpha-strip dict-alpha-strip-mobile dict-alpha-bar" ref={mobileAlphabetRef} aria-label="English headword index">
             {["All", ...LETTERS].map(l => (
-              <Link
-                key={l}
-                href={l === "All" ? hrefFor({ letter: "All" }) : hrefFor({ letter: l })}
-                className={`alpha-chip${activeLetter === l ? " active" : ""}`}
-              >{l}</Link>
+              <Fragment key={l}>
+                {hasLetter(l) ? (
+                  <Link href={hrefFor({ letter: l })} aria-current={activeLetter === l ? "true" : undefined} className={`alpha-chip${activeLetter === l ? " active" : ""}`} title={l === "All" ? "All English headwords" : `English headwords beginning with ${l}`}>{l}</Link>
+                ) : <span className="alpha-chip dict-letter-unavailable" aria-disabled="true" title={`No English headwords for ${l}`}>{l}</span>}
+                {l === "All" ? <span className="alpha-divider" aria-hidden="true" /> : null}
+              </Fragment>
             ))}
-          </div>
+          </nav>
 
           {error && (
             <div className="dict-error">{error}</div>
@@ -205,10 +237,10 @@ export default function DictionaryShell({ entries, query, activeLetter, directio
                 </div>
               )}
               <div className="dict-suggest-group">
-                <div className="word-section-label">Try</div>
+                <div className="word-section-label">{direction === "ctd-en" ? "Try English" : "Try"}</div>
                 <div className="dict-suggestions">
                   {EXAMPLE_WORDS.map((word) => (
-                    <Link key={word} href={hrefFor({ q: word, letter: "All" })} className="dict-suggestion">{word}</Link>
+                    <Link key={word} href={hrefFor({ q: word, letter: "All", dir: "en-ctd" })} className="dict-suggestion">{word}</Link>
                   ))}
                 </div>
               </div>
@@ -244,10 +276,11 @@ export default function DictionaryShell({ entries, query, activeLetter, directio
                   type="button"
                   className={`word-item dict-word-btn${selected?.id === entry.id ? " featured" : ""}`}
                   onClick={() => selectEntry(entry)}
+                  aria-pressed={selected?.id === entry.id}
                 >
                   <div style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
                     <div className="font-playfair" style={{ fontSize: 17, fontWeight: 700, color: "var(--ds-ink)", lineHeight: 1.2 }}>{entry.english}</div>
-                    {entry.zomi && <div style={{ fontSize: 14.5, color: "var(--gold)", fontStyle: "italic", marginTop: 2 }}>{entry.zomi}</div>}
+                    {entry.zomi && <div lang="ctd" style={{ fontSize: 14.5, color: "var(--ds-link)", fontStyle: "italic", marginTop: 2 }}>{entry.zomi}</div>}
                     {entry.definition && entry.definition !== entry.zomi && (
                       <div style={{ fontSize: 13.5, color: "var(--gray)", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "100%" }}>
                         {entry.definition}
@@ -258,8 +291,8 @@ export default function DictionaryShell({ entries, query, activeLetter, directio
                     {entry.part_of_speech && (
                       <span className="badge badge-cream">{entry.part_of_speech}</span>
                     )}
-                    {entry.verified && (
-                      <span style={{ color: "#16a34a", display: "flex" }}><IconVerified /></span>
+                    {entry.verified && !entry.flagged && (
+                      <span className="dict-list-verified" aria-label="Verified entry"><IconVerified /></span>
                     )}
                   </div>
                 </button>
@@ -268,22 +301,6 @@ export default function DictionaryShell({ entries, query, activeLetter, directio
           )}
         </div>
 
-        {/* ── A–Z index rail (desktop only) ── */}
-        <nav className="dict-az-rail" aria-label="Alphabetical index">
-          {LETTERS.map(l => {
-            const hasEntries = letterSet.has(l);
-            return (
-              <Link
-                key={l}
-                href={hrefFor({ letter: l })}
-                className={`dict-az-letter${activeLetter === l ? " active" : ""}${!hasEntries ? " dim" : ""}`}
-                title={l}
-                aria-disabled={!hasEntries}
-              >{l}</Link>
-            );
-          })}
-        </nav>
-
         {/* ── Detail panel (desktop sticky, mobile modal) ── */}
         <>
           {/* Mobile backdrop */}
@@ -291,7 +308,7 @@ export default function DictionaryShell({ entries, query, activeLetter, directio
             className={`dict-detail-backdrop${detailOpen ? " visible" : ""}`}
             onClick={() => setDetailOpen(false)}
           />
-          <aside className={`dict-detail${detailOpen ? " mobile-open" : ""}`}>
+          <aside className={`dict-detail${detailOpen ? " mobile-open" : ""}`} aria-label="Dictionary entry and reference guide">
             {selected ? (
               <>
                 {/* Mobile close */}
@@ -304,13 +321,14 @@ export default function DictionaryShell({ entries, query, activeLetter, directio
                   <IconClose />
                 </button>
 
+                {browsing && <p className="dict-ref-context" aria-live="polite">{browsing}</p>}
+
                 {/* Word + POS row */}
                 <div className="dict-detail-top">
                   <div style={{ flex: 1, minWidth: 0 }}>
+                    <p className="dict-entry-kicker">ENGLISH HEADWORD</p>
                     <h2 className="font-playfair dict-detail-word">{selected.english}</h2>
-                    {selected.zomi && (
-                      <div className="dict-detail-zomi">{selected.zomi}</div>
-                    )}
+                    {selected.pronunciation && <p className="dict-entry-pronunciation">Pronunciation: {selected.pronunciation}</p>}
                   </div>
                   <button
                     type="button"
@@ -321,6 +339,7 @@ export default function DictionaryShell({ entries, query, activeLetter, directio
                       zomi: selected.zomi ?? null,
                     })}
                     aria-label={isSaved(selected.id) ? "Unsave" : "Save word"}
+                    aria-pressed={isSaved(selected.id)}
                     title={isSaved(selected.id) ? "Saved on this device" : "Save word on this device"}
                   >
                     <IconBookmark filled={isSaved(selected.id)} />
@@ -329,13 +348,13 @@ export default function DictionaryShell({ entries, query, activeLetter, directio
 
                 {/* Tags row */}
                 <div className="dict-detail-tags">
-                  {selected.part_of_speech && (
-                    <span className="badge badge-navy">{selected.part_of_speech}</span>
+                  {(selected.part_of_speech_full || selected.part_of_speech) && (
+                    <span className="badge badge-navy">{selected.part_of_speech_full || selected.part_of_speech}</span>
                   )}
                   {selected.domain && (
                     <span className="badge badge-cream">{selected.domain}</span>
                   )}
-                  {selected.verified && (
+                  {selected.verified && !selected.flagged && (
                     <span className="badge dict-verified-badge">
                       <IconVerified /> Verified
                     </span>
@@ -347,38 +366,41 @@ export default function DictionaryShell({ entries, query, activeLetter, directio
                     <span className="badge badge-cream">Unreviewed</span>
                   )}
                 </div>
+                <div className="dict-entry-language"><span>Zomi lookup · ISO 639-3 <code>ctd</code></span>{selected.dialect && <span>Dialect: {selected.dialect}</span>}{selected.version && <span>Version: {selected.version}</span>}</div>
 
                 {/* Definition */}
                 {(selected.zomi || selected.definition) && (
                   <div className="dict-detail-section">
-                    <div className="dict-detail-label">Zomi definition</div>
+                    <h3 className="dict-detail-label">Meaning / definition</h3>
                     {selected.zomi && selected.definition && selected.definition !== selected.zomi ? (
                       <>
-                        <p className="dict-detail-zomi" style={{ marginBottom: 8 }}>{selected.zomi}</p>
+                        <p className="dict-detail-zomi" lang="ctd" style={{ marginBottom: 8 }}>{selected.zomi}</p>
                         <p className="dict-detail-def">{selected.definition}</p>
                       </>
                     ) : (
-                      <p className="dict-detail-def">{selected.definition || selected.zomi}</p>
+                      <p className="dict-detail-def" lang={selected.zomi && (!selected.definition || selected.definition === selected.zomi) ? "ctd" : undefined}>{selected.definition || selected.zomi}</p>
                     )}
                   </div>
                 )}
 
+                {selected.usage_notes && <section className="dict-detail-section"><h3 className="dict-detail-label">Usage notes</h3><p className="dict-detail-def">{selected.usage_notes}</p></section>}
+
                 {selected.suggested_correction && (
                   <div className="dict-detail-section">
-                    <div className="dict-detail-label">Suggested correction</div>
+                    <h3 className="dict-detail-label">Suggested correction · not an adopted correction</h3>
                     <p className="dict-detail-source">{selected.suggested_correction}</p>
                   </div>
                 )}
 
                 {examples.length > 0 && (
                   <div className="dict-detail-section">
-                    <div className="dict-detail-label">Example sentences</div>
+                    <h3 className="dict-detail-label">Example sentences</h3>
                     {examples.map((example, index) => (
                       <blockquote key={`${example.english}-${index}`} className="dict-detail-quote" style={{ marginBottom: 8 }}>
                         <div>{example.english}</div>
-                        <div style={{ marginTop: 4 }}>{example.zomi}</div>
+                        <div lang="ctd" style={{ marginTop: 4 }}>{example.zomi}</div>
                         <div style={{ marginTop: 6, fontSize: 12, fontStyle: "normal", color: "var(--gray)" }}>
-                          {example.label ?? "Machine-translated example (unverified)"}
+                          {example.label ?? (example.flagged ? "Needs review" : example.verified ? "Verified example" : "Unreviewed example")} · Source: {example.source}{example.reference ? ` · ${example.reference}` : ""}
                         </div>
                       </blockquote>
                     ))}
@@ -386,19 +408,31 @@ export default function DictionaryShell({ entries, query, activeLetter, directio
                 )}
 
                 {/* Source */}
-                {selected.source && (
-                  <div className="dict-detail-section">
-                    <div className="dict-detail-label">Source</div>
-                    <p className="dict-detail-source">{selected.source} · {selected.verified ? "Reviewed" : "Unreviewed: not yet checked by Zomi reviewers"}</p>
-                  </div>
-                )}
+                <section className="dict-detail-section dict-source-panel">
+                  <h3 className="dict-detail-label">Source & provenance</h3>
+                  <dl><div><dt>Source</dt><dd>{selected.source || "Not provided"}</dd></div>{selected.source_reference && <div><dt>Reference</dt><dd>{selected.source_reference}</dd></div>}<div><dt>Review status</dt><dd>{selected.flagged ? "Needs review" : selected.verified ? "Verified" : "Unreviewed"}</dd></div></dl>
+                  <Link href="/resources">About our sources →</Link>
+                </section>
+                <div className="dict-entry-actions"><Link href={`/zomitranslate?q=${encodeURIComponent(selected.english)}`}>Explore translation →</Link><Link href="/workspace">Saved words →</Link></div>
+                <details className="dict-ref-notes">
+                  <summary>Dictionary reference</summary>
+                  <ul>{REFERENCE_NOTES.map((note) => <li key={note.title}><strong>{note.title}</strong><span>{note.text}</span></li>)}</ul>
+                  <Link href="/resources">Learn about dictionary sources →</Link>
+                </details>
               </>
             ) : (
               <div className="dict-detail-empty">
                 <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="var(--gray2)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>
                 </svg>
-                <p>Select a word to see its full entry</p>
+                <div className="dict-reference-guide">
+                  <p className="dict-entry-kicker">DICTIONARY REFERENCE</p>
+                  {browsing && <p className="dict-ref-context" aria-live="polite">{browsing}</p>}
+                  <h2>{browsing ? "Select an entry" : "Explore a full entry"}</h2>
+                  <p>{browsing ? "Choose a result to read its meaning and source, and to save it." : "Select a result or browse the English headword index to read the meaning, usage and source information."}</p>
+                  <ul>{REFERENCE_NOTES.map((note) => <li key={note.title}><strong>{note.title}</strong><span>{note.text}</span></li>)}</ul>
+                  <Link href="/resources">Learn about dictionary sources →</Link>
+                </div>
               </div>
             )}
           </aside>

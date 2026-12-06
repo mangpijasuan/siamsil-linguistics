@@ -246,24 +246,6 @@ dialog .fields{margin-top:15px}
 .btn.danger{margin-left:auto}
 @media(max-width:580px){.byline{display:none}}
 @media print{.app-footer{display:none!important}}
-@media(prefers-color-scheme:dark){
-  :root{--work:#0d1a24;--panel:#13212d;--ink:#e6eef3;--line:#2a3f4f;--soft:#1a2b38}
-  body{background:var(--work)}
-  small,.muted{color:#a9bcc7}
-  h1{color:#f1f6f9}
-  input,select,textarea,.searchbox{background:#0f1c26;color:var(--ink);border-color:#35505f}
-  table{background:#13212d}tbody tr:nth-child(2n){background:#172836}td{border-color:#243746}
-  .stat,.card,.sheet{background:var(--panel);border-color:#243746}
-  .btn.secondary{background:#172836;color:var(--ink);border-color:#35505f}
-  .btn.danger{background:#3a1a1e;color:#ffb3b9}
-  .record-link{color:#8cc7e8}
-  .banner{background:#3a321a;color:#f6e7b0}
-  .app-footer,.app-footer strong{color:#a9bcc7}
-  .tag{background:#22364a;color:#d6e4ec}.tag.good{background:#1d3a2a;color:#8fd6ac}.tag.warn{background:#4a2c1a;color:#f2b98f}
-  .callout{background:#1a2b38}
-  .plain-list li{border-color:#243746}
-  select{background-color:#0f1c26}
-}
 /* Discipleship (Church Hub 2.1) */
 .checks{border:1px solid #aebfc1;border-radius:4px;padding:8px 12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px 14px;margin:0;min-width:0}
 .checks legend{font-weight:700;font-size:14px;padding:0 6px}
@@ -274,4 +256,3 @@ dialog .fields{margin-top:15px}
 .certificate h3{font-size:22px;text-transform:none}
 .certificate .signatures{display:flex;justify-content:space-between;gap:30px;margin-top:40px}
 .certificate .signatures span{flex:1;border-top:1px solid #444;padding-top:6px;font-size:13px}
-@media(prefers-color-scheme:dark){.checks{border-color:#35505f}}

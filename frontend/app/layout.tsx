@@ -7,6 +7,7 @@ import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 import "./globals.css";
 import "./siamsil-theme.css";
 import "./siamsil-design.css";
+import "./literature.css";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -26,7 +27,7 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: {
-    default: "Siamsil — Zomi Dictionary & Translate",
+    default: "Siamsil Literature — Language, books and knowledge",
     template: "%s | Siamsil",
   },
   description: SITE_DESCRIPTION,
@@ -35,11 +36,11 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: SITE_NAME,
-    title: "Siamsil — Zomi Dictionary & Translate",
+    title: "Siamsil Literature — Language, books and knowledge",
     description: SITE_DESCRIPTION,
     ...(SITE_URL ? { images: [{ url: "/logo-og.png", alt: "Siamsil" }] } : {}),
   },
-  twitter: { card: "summary", title: "Siamsil — Zomi Dictionary & Translate", description: SITE_DESCRIPTION },
+  twitter: { card: "summary", title: "Siamsil Literature — Language, books and knowledge", description: SITE_DESCRIPTION },
   keywords: [
     "Siamsil",
     "Zomi Dictionary",
@@ -60,7 +61,7 @@ export default function RootLayout({
     <html lang="en" className={`${inter.variable} ${playfair.variable} h-full`} suppressHydrationWarning>
       <head>
         {/* Application appearance (Standard Light or Dark) applied while the page is parsed, before first paint, and before the
-            Bible reading settings below, whose "System" theme follows it. Static script with no user input. */}
+            Bible reading settings below, whose appearance follows it. Static script with no user input. */}
         <script id="app-appearance" dangerouslySetInnerHTML={{ __html: APPEARANCE_BOOT_SCRIPT }} />
         {/* Bible reading settings (theme, text size) applied while the page is parsed, before first paint.
             Static script with no user input; the root layout is not re-rendered on client navigation. */}

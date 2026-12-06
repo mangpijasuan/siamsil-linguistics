@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, field_validator
 from api_schemas import (
     ExperimentalTranslationResponse,
     ExperimentalTranslationStatus,
+    ExperimentalTranslationSystem,
     TranslationResponse,
     TranslationSearchResponse,
 )
@@ -34,6 +35,8 @@ class TranslateRequest(BaseModel):
 class ExperimentalTranslateRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=500)
     direction: str = Field(default="en-ctd", pattern=DIRECTION_PATTERN)
+    # Optional when several cleared models are mounted under SIAMSIL_EXPERIMENTAL_MT_DIR.
+    system: str | None = Field(default=None, max_length=200)
 
     @field_validator("direction")
     @classmethod
@@ -159,9 +162,27 @@ def translate(request: TranslateRequest):
 @router.get("/experimental", response_model=ExperimentalTranslationStatus)
 def experimental_status():
     """Whether the opt-in experimental model is available, so the page can offer it."""
-    current = hosted_mt.status() or experimental_mt.status()
-    return {"available": current.available, "note": current.reason,
-            "system": current.name, "system_version": current.version}
+    hosted = hosted_mt.status()
+    if hosted is not None:
+        return {
+            "available": hosted.available,
+            "note": hosted.reason,
+            "system": hosted.name,
+            "system_version": hosted.version,
+            "systems": (
+                [ExperimentalTranslationSystem(name=hosted.name, version=hosted.version)]
+                if hosted.available and hosted.name and hosted.version
+                else []
+            ),
+        }
+    current = experimental_mt.status()
+    return {
+        "available": current.available,
+        "note": current.reason,
+        "system": current.name,
+        "system_version": current.version,
+        "systems": [ExperimentalTranslationSystem(name=s.name, version=s.version) for s in current.systems],
+    }
 
 
 @router.post("/experimental", response_model=ExperimentalTranslationResponse)
@@ -171,6 +192,8 @@ def translate_experimental(request: ExperimentalTranslateRequest):
         raise HTTPException(status_code=422, detail="Enter text to translate.")
 
     if hosted_mt.status() is not None:
+        if request.system and request.system != hosted_mt.SYSTEM:
+            raise HTTPException(status_code=404, detail=f"Unknown experimental model: {request.system}")
         try:
             translation, model = hosted_mt.translate(request.text, request.direction)
         except hosted_mt.ProviderError as exc:
@@ -185,9 +208,12 @@ def translate_experimental(request: ExperimentalTranslateRequest):
             "system_version": model,
         }
 
-    translator = experimental_mt.get_translator()
+    translator = experimental_mt.get_translator(request.system)
     if translator is None:
-        raise HTTPException(status_code=503, detail=experimental_mt.status().reason)
+        current = experimental_mt.status()
+        if request.system and current.available:
+            raise HTTPException(status_code=404, detail=f"Unknown experimental model: {request.system}")
+        raise HTTPException(status_code=503, detail=current.reason)
     return {
         "input": request.text,
         "direction": request.direction,

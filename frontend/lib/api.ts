@@ -235,9 +235,12 @@ export function getExperimentalTranslationStatus(): Promise<ExperimentalTranslat
 export function translateExperimental(
   text: string,
   direction: "en-ctd" | "ctd-en",
+  system?: string,
 ): Promise<ExperimentalTranslation> {
   return expectData(
-    apiClient().POST("/api/v1/translate/experimental", { body: { text, direction } }),
+    apiClient().POST("/api/v1/translate/experimental", {
+      body: system ? { text, direction, system } : { text, direction },
+    }),
     "/api/v1/translate/experimental",
   );
 }

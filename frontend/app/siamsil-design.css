@@ -11,7 +11,7 @@
   --ds-gold-soft: #f4ce65;
   --ds-gold-ink: #7a5600;   /* gold-family text on white (7:1) */
   --ds-red: #e00000;
-  --ds-bg: #f6f8fb;
+  --ds-bg: #F4F6F9;   /* off-white slate canvas: soft, so white cards read as cards */
   --ds-surface: #ffffff;
   --ds-surface-2: #eef2f8;
   --ds-ink: #0b1f3b;
@@ -174,12 +174,13 @@ html body .sr-home .sr-more { color: var(--ds-gold-ink); }
 .citizenship-learning-copy span { color: #fff; }
 .tr-submit:disabled { background: var(--ds-surface-2); color: var(--ds-ink-3) !important; opacity: 1; }
 
-/* ── Monochrome vector lockup ── */
-.brand-wordmark { --wm-h: 40px; display: block; height: var(--wm-h); width: auto; flex: none; }
-.brand-lockup { display: inline-flex; align-items: center; flex: none; }
-.public-brand .brand-wordmark { --wm-h: 38px; }
-@media (max-width: 767px) { .brand-wordmark, .public-brand .brand-wordmark { --wm-h: 32px; } }
-html[data-app-theme="dark"] .wm-light-only, html:not([data-app-theme="dark"]) .wm-dark-only { display: none; }
+/* ── Literature division lockup ── */
+.literature-lockup { --literature-emblem-size: 23px; --literature-type-size: 29px; display: inline-flex; align-items: center; gap: 11px; flex: none; white-space: nowrap; color: #183153; }
+.literature-lockup .literature-emblem { display: block; width: var(--literature-emblem-size); height: var(--literature-emblem-size); flex: none; object-fit: contain; }
+.literature-lockup .literature-wordmark { display: block; font-family: var(--font-playfair), Georgia, serif; font-size: var(--literature-type-size); font-weight: 600; line-height: 1.15; letter-spacing: -.035em; }
+.literature-lockup-white, html[data-app-theme="dark"] .literature-lockup-auto { color: #fff; }
+.literature-lockup-white .literature-emblem, html[data-app-theme="dark"] .literature-lockup-auto .literature-emblem { filter: brightness(0) invert(1); }
+@media (max-width: 767px) { .literature-lockup { --literature-emblem-size: 18px; --literature-type-size: 22px; gap: 9px; } }
 
 /* ── Tap targets: standalone links and the search clear button are at least 32px tall ── */
 .public-header nav a, html body .sr-home .sr-panel-head a, html body .sr-home .sr-more { display: inline-flex; align-items: center; min-height: 32px; }
@@ -220,30 +221,101 @@ html body input[type="search"]:not(:is(.dict-search-form,.shell-topbar-search,.s
 .public-signin, .public-header .public-start { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 14px; white-space: nowrap; border-radius: 9px; font-weight: 600; }
 .public-signin { border: 1px solid #8191a8; }
 .shell-account-actions { display: none; }
-.drawer-account-actions { display: flex; justify-content: space-around; gap: 8px; padding: 8px; }
-.drawer-account-actions a { color: #fff; text-decoration: underline; padding: 8px 0; }
 @media (min-width: 1024px) {
-  .drawer-account-actions { display: none; }
   /* siamsil-theme.css sets this right offset with !important; the extra selector weight and !important here leave room for Sign in and Sign up. */
-  html body .shell-topbar-search { right: calc(var(--st-gutter) + 180px) !important; width: min(300px, max(150px, calc(100vw - 770px))) !important; }
+  /* Reserve space for the complete Siamsil Literature lockup and a 24px gap. */
+  html body .shell-topbar .shell-topbar-search {
+    left: auto !important;
+    right: calc(var(--st-gutter) + 180px) !important;
+    width: min(300px, calc(100% - var(--shell-rail-width) - 2 * var(--st-gutter) - 290px - 24px - 180px)) !important;
+  }
   .shell-account-actions { display: flex; align-items: center; gap: 12px; margin-left: auto; }
   .shell-account-actions a { color: #fff; white-space: nowrap; font-size: 13px; font-weight: 600; padding: 9px 12px; border-radius: 9px; }
   .shell-account-actions .shell-signup { color: var(--ds-midnight); background: var(--ds-gold); }
-  body .desktop-sidebar .side-panel-group-end { display: block; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  /* The tablet shell centers the brand; the compact search action avoids an overlapping full search field. */
+  html body .shell-topbar .shell-topbar-search { display: none !important; }
+  html body .shell-topbar .shell-topbar-search-btn { display: grid; }
 }
 @media (max-width: 767px) {
   .public-header { gap: 12px; padding: 12px 14px; }
-  .public-brand .brand-wordmark { --wm-h: 32px; }
   .public-actions { gap: 6px; }
   .public-signin, .public-header .public-start { padding: 6px 10px; min-height: 36px; font-size: 12px; }
   .public-header nav { justify-content: space-between; gap: 8px; }
-  .shell-topbar .brand-wordmark { --wm-h: 32px; }
   body .bottom-nav .nav-label { font-size: 10px; letter-spacing: -.025em; }
 }
 .account-availability { margin: clamp(24px, 6vw, 80px) auto; max-width: 560px; padding: clamp(22px, 5vw, 40px); background: var(--ds-surface); border: 1px solid var(--ds-line); border-radius: 16px; color: var(--ds-ink); }
 .account-availability h1 { font-size: 32px; font-weight: 700; margin: 8px 0 12px; }
+@media (max-width: 390px) {
+  .public-brand .literature-lockup, .shell-topbar .literature-lockup { --literature-emblem-size: 16px; --literature-type-size: 19px; gap: 7px; }
+}
 .account-availability p { line-height: 1.65; color: var(--ds-ink-2); }
 .account-availability .account-eyebrow { color: var(--ds-gold-ink); font-size: 12px; font-weight: 700; letter-spacing: .12em; }
 .account-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
 .account-actions a { color: var(--ds-link); text-decoration: underline; text-underline-offset: 3px; padding: 8px 0; }
 .dict-az-letter { min-height: 24px; min-width: 24px; display: inline-flex; align-items: center; justify-content: center; }
+
+/* ── Shell refinement: grouped rail, deeper rail than top bar, pinned Workspace & account ───────────────────────
+   Rail #0D1B30 sits a step deeper than the top bar #132642; active item is gold #D4AF37 with navy #0F213A text. */
+:root { --rail-bg: #0D1B30; --topbar-bg: #132642; --rail-line: rgba(255, 255, 255, .11); --rail-ink-faint: rgba(255, 255, 255, .6); --active-ink: #0F213A; }
+html[data-app-theme="dark"] { --rail-bg: #08111F; --topbar-bg: #0F1F36; }
+body .shell-topbar { background: var(--topbar-bg) !important; }
+body .desktop-sidebar, body .mobile-drawer { background: var(--rail-bg) !important; }
+
+/* Earlier layers (globals.css, siamsil-theme.css) set several of these with !important, so the rules below repeat that. */
+body :is(.desktop-sidebar, .mobile-drawer) .side-panel-nav { display: flex; flex-direction: column; gap: 0 !important; padding: 6px 10px 10px !important; }
+body :is(.desktop-sidebar, .mobile-drawer) .side-panel-nav .side-panel-group,
+body :is(.desktop-sidebar, .mobile-drawer) .side-panel-nav .side-panel-account { display: flex; flex-direction: column; gap: 2px !important; padding: 8px 0 6px; border-top: 1px solid var(--rail-line); }
+body :is(.desktop-sidebar, .mobile-drawer) .side-panel-nav .side-panel-group:first-child { border-top: 0; padding-top: 2px; }
+body :is(.desktop-sidebar, .mobile-drawer) .side-panel-nav .side-panel-group-title {
+  display: block; padding: 2px 10px 3px; font-size: 10px; font-weight: 700; letter-spacing: .07em; line-height: 1.4; white-space: nowrap;
+  text-transform: uppercase; color: var(--rail-ink-faint);
+}
+body :is(.desktop-sidebar:not(.collapsed), .mobile-drawer) .side-panel-nav .side-panel-item { min-height: 38px; padding: 0 10px; gap: 10px; border-radius: 8px; }
+body :is(.desktop-sidebar:not(.collapsed), .mobile-drawer) .side-panel-nav .side-panel-icon,
+body :is(.desktop-sidebar:not(.collapsed), .mobile-drawer) .side-panel-nav .st-nav-glyph { width: 22px; height: 22px; }
+body :is(.desktop-sidebar:not(.collapsed), .mobile-drawer) .side-panel-nav .side-panel-label { font-size: 14px; font-weight: 500; line-height: 1.2; }
+body :is(.desktop-sidebar:not(.collapsed), .mobile-drawer) .side-panel-nav .side-panel-account .side-panel-copy { display: flex; flex-direction: row !important; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+body :is(.desktop-sidebar, .mobile-drawer) .side-panel-nav .side-panel-item.active { background: var(--ds-gold) !important; box-shadow: none !important; border-color: transparent; color: var(--active-ink); }
+body :is(.desktop-sidebar, .mobile-drawer) .side-panel-nav .side-panel-item.active .side-panel-icon,
+body :is(.desktop-sidebar, .mobile-drawer) .side-panel-nav .side-panel-item.active .side-panel-label { background: transparent; color: var(--active-ink) !important; }
+body :is(.desktop-sidebar, .mobile-drawer) .side-panel-nav .side-panel-item.active .side-panel-label { font-weight: 700; }
+body :is(.desktop-sidebar, .mobile-drawer) .side-panel-nav .side-panel-item:focus-visible { outline: 2px solid var(--ds-gold-soft); outline-offset: 1px; }
+
+/* Workspace and account: pinned to the foot of the rail. */
+body :is(.desktop-sidebar, .mobile-drawer) .side-panel-nav .side-panel-account { margin-top: auto; padding-top: 10px; }
+body :is(.desktop-sidebar, .mobile-drawer) .side-panel-nav .side-panel-account .side-panel-item { padding: 0 8px; gap: 8px; border: 1px solid rgba(255, 255, 255, .28); background: rgba(255, 255, 255, .04); }
+body :is(.desktop-sidebar:not(.collapsed), .mobile-drawer) .side-panel-nav .side-panel-account .side-panel-label { font-size: 13.5px; }
+body :is(.desktop-sidebar, .mobile-drawer) .side-panel-nav .side-panel-account .side-panel-item.active { border-color: var(--ds-gold); }
+body :is(.desktop-sidebar, .mobile-drawer) .side-panel-badge {
+  margin-left: auto; flex-shrink: 0; padding: 0 4px; border-radius: 4px; background: rgba(255, 255, 255, .12); line-height: 15px;
+  font-size: 9.5px; font-weight: 700; letter-spacing: 0; color: var(--rail-ink-faint);
+}
+body :is(.desktop-sidebar, .mobile-drawer) .side-panel-item.active .side-panel-badge { color: var(--active-ink); background: rgba(15, 33, 58, .12); }
+.side-panel-account-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 4px; }
+.side-panel-account-actions a {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 36px; border-radius: 8px; font-size: 13px;
+  font-weight: 600; color: #fff; border: 1px solid rgba(255, 255, 255, .35); text-decoration: none; white-space: nowrap;
+}
+.side-panel-account-actions a:hover { border-color: #fff; }
+.side-panel-account-actions .side-panel-signup { background: var(--ds-gold); border-color: var(--ds-gold); color: var(--active-ink); }
+.side-panel-account-actions a:focus-visible { outline: 2px solid var(--ds-gold-soft); outline-offset: 2px; }
+/* The collapsed icon rail keeps the groups as hairlines and the Workspace icon; the top bar still offers Sign in and Sign up. */
+body .desktop-sidebar.collapsed .side-panel-nav .side-panel-group-title,
+body .desktop-sidebar.collapsed .side-panel-nav .side-panel-badge,
+body .desktop-sidebar.collapsed .side-panel-nav .side-panel-account-actions { display: none; }
+body .desktop-sidebar.collapsed .side-panel-nav .side-panel-group, body .desktop-sidebar.collapsed .side-panel-nav .side-panel-account { padding-top: 6px; }
+body .desktop-sidebar.collapsed .side-panel-nav .side-panel-group:first-child { padding-top: 2px; }
+/* Short windows: tighter rows so every group and the account block stay in view; the rail scrolls if it still cannot fit. */
+body .desktop-sidebar:not(.collapsed) .side-panel-nav { overflow-y: auto; min-height: 0; }
+@media (max-height: 800px) and (min-width: 1024px) {
+  body .desktop-sidebar:not(.collapsed) .side-panel-nav .side-panel-item { min-height: 34px; }
+  body .desktop-sidebar:not(.collapsed) .side-panel-nav .side-panel-group { padding-block: 5px 3px; }
+  body .desktop-sidebar:not(.collapsed) .side-panel-nav .side-panel-group-title { padding-block: 0 2px; }
+  body .desktop-sidebar:not(.collapsed) .side-panel-nav .side-panel-account { padding-top: 6px; }
+  body .desktop-sidebar:not(.collapsed) .side-panel-account-actions a { min-height: 32px; }
+}
+@media (max-height: 680px) and (min-width: 1024px) {
+  body .desktop-sidebar:not(.collapsed) .side-panel-nav .side-panel-account .side-panel-group-title { display: none; }
+}

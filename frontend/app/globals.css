@@ -4790,6 +4790,26 @@ body { padding-bottom: 84px; }
 
 /* Translate: opt-in experimental machine translation, kept apart from stored matches */
 .tr-exp { margin-top: 16px; }
+.tr-exp-model-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+  max-width: 28rem;
+}
+.tr-exp-select {
+  appearance: none;
+  border: 1px solid color-mix(in srgb, var(--ds-ink) 18%, transparent);
+  background: var(--ds-surface, #fff) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23555' d='M1 1l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 0.75rem center;
+  border-radius: 6px;
+  padding: 0.55rem 2rem 0.55rem 0.75rem;
+  font: inherit;
+  color: var(--ds-ink);
+}
+.tr-exp-select:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
 .tr-exp-switch {
   display: inline-flex;
   align-items: center;

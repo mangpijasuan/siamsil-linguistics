@@ -29,6 +29,12 @@ Church Member Manager is now **Church Hub**. The new **Discipleship** section ma
 - Deleting a member or class cleans up their learning records. Backups made by earlier versions restore normally.
 - Fixed: printing member cards, statements and entries recursed until the browser errored.
 
+## What's new in 2.2 — Siamsil appearance
+
+- French Navy and Gold visual system matching Siamsil Literature, including the official wordmark, grouped navigation, responsive dashboard and quick actions.
+- Standard Light is the default. Dark Mode follows the shared `siamsil.theme` preference set in Siamsil Workspace on the same origin; no independent system-theme override.
+- Existing local church records, backups, exports, statements and discipleship workflows are unchanged. Pro subscription enforcement remains a future authenticated service; this standalone app does not verify subscriptions.
+
 ## What was new in 2.0 (Siamsil Technologies edition)
 
 - Siamsil Technologies, Inc. branding: header byline, footer, About dialog, printed-document credit, app icon.
@@ -38,7 +44,7 @@ Church Member Manager is now **Church Hub**. The new **Discipleship** section ma
 - Upcoming birthdays (next 30 days) on the home screen.
 - Backup reminder when no backup has been downloaded in 30 days.
 - Configurable currency (Settings → Church information).
-- Automatic dark mode.
+- Automatic dark mode (superseded by the shared Siamsil appearance preference in 2.2).
 
 ## Files
 
@@ -46,6 +52,7 @@ Church Member Manager is now **Church Hub**. The new **Discipleship** section ma
 - `app.js` — application logic
 - `learning.js` — Discipleship (classes, lessons, rosters, sessions)
 - `style.css` — layout and theme
+- `siamsil-theme.css`, `theme.js`, `brand.svg` — shared appearance and branded shell
 - `qr.js` — member QR codes
 - `manifest.webmanifest`, `sw.js`, `icon.svg` — installable app support
 

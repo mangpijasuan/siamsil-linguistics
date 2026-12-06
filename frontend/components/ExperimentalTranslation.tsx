@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useSavedTranslations } from "@/lib/localData";
+import { savedTranslationId } from "@/lib/workspace";
 import {
   ApiError,
   type ExperimentalTranslation as Result,
@@ -12,23 +14,57 @@ import { type Direction, languages } from "@/lib/translate";
 
 const LANG_ATTR = { en: "en", ctd: "ctd" } as const;
 
+function IconCopy() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+    </svg>
+  );
+}
+function IconBookmark({ filled }: { filled?: boolean }) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+    </svg>
+  );
+}
+
+function modelLabel(name: string): string {
+  if (name.includes("bible")) return "Bible (experimental)";
+  if (name.includes("everyday")) return "Everyday (experimental)";
+  if (name === "OpenAI") return "Hosted (experimental)";
+  return name;
+}
+
 /** Opt-in machine translation, shown apart from Siamsil's stored translations and always labelled experimental. */
 export default function ExperimentalTranslation({ query, direction }: { query: string; direction: Direction }) {
   const [status, setStatus] = useState<ExperimentalTranslationStatus | null>(null);
+  const [system, setSystem] = useState<string | null>(null);
   const [answer, setAnswer] = useState<{ key: string; result?: Result; error?: string } | null>(null);
   const [pendingKey, setPendingKey] = useState<string | null>(null);
   const nextRequest = useRef(0);
+  const [copied, setCopied] = useState(false);
+  const { isSaved, toggle } = useSavedTranslations();
   const shown = languages(direction);
-  const key = `${direction}\n${query}`;
+  const key = `${direction}\n${query}\n${system ?? ""}`;
   const current = answer?.key === key ? answer : null;
   const loading = pendingKey === key;
   const hosted = status?.system === "OpenAI";
+  const systems = status?.systems?.length ? status.systems : status?.system
+    ? [{ name: status.system, version: status.system_version ?? "" }]
+    : [];
 
   useEffect(() => {
     let cancelled = false;
     getExperimentalTranslationStatus()
       .then((value) => {
-        if (!cancelled) setStatus(value);
+        if (cancelled) return;
+        setStatus(value);
+        const names = value.systems?.map((item) => item.name) ?? [];
+        setSystem((current) => {
+          if (current && names.includes(current)) return current;
+          return value.system ?? names[0] ?? null;
+        });
       })
       .catch(() => {
         if (!cancelled) setStatus(null);
@@ -45,7 +81,7 @@ export default function ExperimentalTranslation({ query, direction }: { query: s
     setAnswer(null);
     setPendingKey(key);
     try {
-      const result = await translateExperimental(query, direction);
+      const result = await translateExperimental(query, direction, system ?? undefined);
       if (request === nextRequest.current) setAnswer({ key, result });
     } catch (reason: unknown) {
       const message = reason instanceof ApiError ? reason.message : "Machine translation is not available right now.";
@@ -55,8 +91,46 @@ export default function ExperimentalTranslation({ query, direction }: { query: s
     }
   }
 
+  function savedId(result: Result) {
+    return savedTranslationId(direction, result.system, query, result.translation);
+  }
+
+  async function copyResult(value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      /* clipboard may be blocked */
+    }
+  }
+
+  function saveResult(result: Result) {
+    toggle({ id: savedId(result), source: query, target: result.translation, direction, system: result.system, version: result.system_version, at: Date.now() });
+  }
+
   return (
     <section className="tr-exp" aria-label="Machine translation (experimental)">
+      <div className="tr-exp-mode"><span className="tr-chip tr-chip-experimental">Experimental MT</span><span>Optional · generated, not verified</span></div>
+      {systems.length > 1 && (
+        <label className="tr-exp-model-pick">
+          <span className="tr-side-label">Experimental model</span>
+          <select
+            className="tr-exp-select"
+            value={system ?? ""}
+            onChange={(event) => {
+              setSystem(event.target.value);
+              setAnswer(null);
+            }}
+          >
+            {systems.map((item) => (
+              <option key={item.name} value={item.name}>
+                {modelLabel(item.name)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <button
         type="button"
         className="tr-exp-switch"
@@ -64,7 +138,7 @@ export default function ExperimentalTranslation({ query, direction }: { query: s
         aria-describedby={hosted ? "tr-exp-provider-note" : undefined}
         onClick={generate}
       >
-        {current?.error ? "Try again" : "Generate translation (experimental)"}
+        {current?.error ? "Try again (experimental)" : "Generate translation (experimental)"}
       </button>
       {hosted && <p className="tr-exp-note" id="tr-exp-provider-note">{status.note}</p>}
 
@@ -72,6 +146,7 @@ export default function ExperimentalTranslation({ query, direction }: { query: s
         <div className={`tr-exp-card${loading ? " is-pending" : ""}`} aria-busy={loading}>
           <div className="tr-exp-head">
             <span className="tr-chip tr-chip-experimental">Experimental</span>
+            <span className="tr-chip tr-chip-unverified">Unreviewed</span>
             <span className="tr-side-label tr-exp-title">Machine translation · {shown.target.name}</span>
           </div>
           {loading && <p className="tr-exp-loading" role="status">Translating…</p>}
@@ -83,6 +158,20 @@ export default function ExperimentalTranslation({ query, direction }: { query: s
               <p className="tr-exp-model">
                 Model: {current.result.system} ({current.result.system_version})
               </p>
+              <div className="tr-exp-actions">
+                <button type="button" className="tr-action" onClick={() => copyResult(current.result!.translation)}>
+                  <IconCopy /> {copied ? "Copied" : "Copy"}
+                </button>
+                <button
+                  type="button"
+                  className={`tr-action tr-exp-save${isSaved(savedId(current.result)) ? " saved" : ""}`}
+                  aria-pressed={isSaved(savedId(current.result))}
+                  title="Saved on this device only, marked experimental and unreviewed"
+                  onClick={() => saveResult(current.result!)}
+                >
+                  <IconBookmark filled={isSaved(savedId(current.result))} /> {isSaved(savedId(current.result)) ? "Saved" : "Save"}
+                </button>
+              </div>
             </>
           )}
         </div>

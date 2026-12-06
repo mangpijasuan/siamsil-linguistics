@@ -25,6 +25,7 @@ function read(): Appearance {
 
 function apply(mode: Appearance) {
   document.documentElement.setAttribute("data-app-theme", mode);
+  document.documentElement.setAttribute("data-bible-theme", mode);
   document.documentElement.style.colorScheme = mode;
   window.dispatchEvent(new Event(APPEARANCE_EVENT));
 }

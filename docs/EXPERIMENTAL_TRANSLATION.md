@@ -16,10 +16,10 @@ Quality is unchanged by the conversion: on 200 test sentences per direction the 
 
 ## Serve it
 
-Set `SIAMSIL_EXPERIMENTAL_MT_DIR` to the exported folder. The backend loads it on first use and offers:
+Set `SIAMSIL_EXPERIMENTAL_MT_DIR` to one exported folder, or to a parent directory that contains several exported folders (each with its own `serving.json`). The backend loads cleared models on first use and offers:
 
-- `GET /api/v1/translate/experimental`: whether the mode is available, and which model.
-- `POST /api/v1/translate/experimental` with `{"text": ..., "direction": "en-ctd" | "ctd-en"}`: the translation, labelled experimental, with the model's name and version. Up to 500 characters.
+- `GET /api/v1/translate/experimental`: whether the mode is available, the default model, and `systems` when more than one cleared model is mounted.
+- `POST /api/v1/translate/experimental` with `{"text": ..., "direction": "en-ctd" | "ctd-en", "system"?: "..."}`: the translation, labelled experimental, with the model's name and version. Up to 500 characters. Omit `system` to use the default.
 
 Outside development the backend refuses a model whose `serving.json` is not cleared, and says which sources are not cleared. `SIAMSIL_EXPERIMENTAL_MT_ALLOW_UNCLEARED=true` lets a developer try such a model locally; settings reject it in staging and production.
 
