@@ -88,11 +88,13 @@ export function useSavedTranslations() {
   };
 }
 
+export const MAX_HISTORY_LENGTH = 80;
 const HISTORY_KEY = "siamsil.search-history";
 
 export function pushHistory(kind: "dictionary" | "translate", query: string) {
   const trimmed = query.trim();
-  if (!trimmed) return;
+  // Recent searches are words and short phrases; a pasted paragraph is not kept (and would only make a giant chip).
+  if (!trimmed || trimmed.length > MAX_HISTORY_LENGTH) return;
   try {
     const raw = localStorage.getItem(HISTORY_KEY);
     const current = raw ? (JSON.parse(raw) as Array<{ kind: string; query: string; at: number }>) : [];

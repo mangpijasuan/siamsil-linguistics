@@ -89,3 +89,4 @@ html[data-app-theme="dark"] .dict-root .dict-review-badge { background: #443217;
 .dict-root .dict-ref-notes li strong { display: block; font-size: 13px; color: var(--ds-ink); }
 .dict-root .dict-ref-notes li span { font-size: 12px; color: var(--ds-ink-2); line-height: 1.5; }
 .dict-root .dict-ref-notes a { color: var(--ds-link); text-decoration: underline; text-underline-offset: 3px; }
+.dict-root .dict-suggestions .dict-suggestion { max-width: min(100%, 30ch); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

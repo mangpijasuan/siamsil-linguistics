@@ -14,6 +14,7 @@ import SpellingSuggestions from "@/components/SpellingSuggestions";
 import {
   type Direction,
   isCurrentLookup,
+  isLongText,
   languageOptions,
   languages,
   matchProvenance,
@@ -81,6 +82,13 @@ export default function TranslateClient({
   const [pending, startTransition] = useTransition();
   const recent = useRecentSearches("translate");
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  // The input grows with what is typed or pasted (up to the CSS maximum, then it scrolls), so a paragraph is not cut to three lines.
+  useEffect(() => {
+    const field = inputRef.current;
+    if (!field) return;
+    field.style.height = "auto";
+    field.style.height = `${field.scrollHeight}px`;
+  }, [text]);
   const zomiInput = selected === "ctd-en";
   const typedPrefix = zomiInput ? completionPrefix(text) : null;
   const completions = usefulCompletions(useWordCompletions(typedPrefix, completeZomi), typedPrefix ?? "");
@@ -231,7 +239,8 @@ export default function TranslateClient({
                 <p className="tr-matched-source"><strong>Matched source:</strong> <span lang={shown.source.code}>{primarySides.source}</span></p>
                 <div className="tr-output-provenance"><MatchBadges match={primary} />{primary.label && primary.source === "bible" && <span className="tr-match-note">{primary.label}</span>}{primary.reference && <span className="tr-reference">{primary.reference}</span>}</div>
                 <div className="tr-output-actions"><button type="button" className="tr-action" onClick={() => copy(primarySides.target)}><IconCopy /> {copied ? "Copied" : `Copy ${shown.target.name}`}</button></div>
-              </> : showLookup ? <div className="tr-output-empty"><p className="tr-empty-title">No stored match</p><p className="tr-empty-text">Try a single word, check spelling, or search the dictionary.</p><div className="tr-empty-links"><Link className="tr-link" href={translateHref(query, reverseDirection(direction))}>Reverse lookup →</Link><Link className="tr-link" href={`/zomidictionary?q=${encodeURIComponent(query)}&dir=${direction}`}>Search dictionary →</Link></div></div> :
+              </> : showLookup ? isLongText(query) ? <div className="tr-output-empty"><p className="tr-empty-title">No stored match for longer text</p><p className="tr-empty-text">Stored matches are for single words and short phrases. For a sentence or a paragraph, use the experimental machine translation below, if it is available.</p><div className="tr-empty-links"><a className="tr-link" href="#tr-experimental">Go to machine translation ↓</a></div></div> :
+              <div className="tr-output-empty"><p className="tr-empty-title">No stored match</p><p className="tr-empty-text">Try a single word, check spelling, or search the dictionary.</p><div className="tr-empty-links"><Link className="tr-link" href={translateHref(query, reverseDirection(direction))}>Reverse lookup →</Link><Link className="tr-link" href={`/zomidictionary?q=${encodeURIComponent(query)}&dir=${direction}`}>Search dictionary →</Link></div></div> :
               <p className="tr-output-placeholder">{text.trim() ? "Select Translate to look up this text." : "Your stored translation matches will appear here."}</p>}
           </section>
         </div>
@@ -250,7 +259,7 @@ export default function TranslateClient({
           </div>
           {recent.length > 0 && <>
             <div className="word-section-label">Recent</div>
-            <div className="tr-suggestions">{recent.map((item) => <button key={item} type="button" className="tr-suggestion" disabled={pending} onClick={() => { setText(item); submit(item); }}>{item}</button>)}</div>
+            <div className="tr-suggestions">{recent.map((item) => <button key={item} type="button" className="tr-suggestion tr-suggestion-recent" title={item.length > 28 ? item : undefined} disabled={pending} onClick={() => { setText(item); submit(item); }}>{item}</button>)}</div>
           </>}
         </div>
 

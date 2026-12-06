@@ -110,7 +110,7 @@ export default function ExperimentalTranslation({ query, direction }: { query: s
   }
 
   return (
-    <section className="tr-exp" aria-label="Machine translation (experimental)">
+    <section className="tr-exp" id="tr-experimental" aria-label="Machine translation (experimental)">
       <div className="tr-exp-mode"><span className="tr-chip tr-chip-experimental">Experimental MT</span><span>Optional · generated, not verified</span></div>
       {systems.length > 1 && (
         <label className="tr-exp-model-pick">
