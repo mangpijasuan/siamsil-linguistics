@@ -12,7 +12,7 @@ import "../home-reference.css";
 const FEATURES = [
   { href: "/zomidictionary", title: "Dictionary", subtitle: "Look up English and Zomi words, with their source", Icon: IconBook },
   { href: "/zomitranslate", title: "Translate", subtitle: "Find stored translations. Unreviewed ones are labelled", Icon: IconTranslate },
-  { href: "/chat", title: "Siamsil Intelligence", subtitle: "Source-grounded language help", Icon: IconAI },
+  { href: "/chat", title: "SI", subtitle: "Siamsil Intelligence · Source-grounded assistance", Icon: IconAI },
   { href: "/bible", title: "Bible", subtitle: "Read, search and study", Icon: IconCross },
   { href: "/library", title: "Library", subtitle: "Explore books and cultural resources", Icon: IconLibrary },
   { href: "/learning", title: "Learn", subtitle: "Lessons and reviewed phrases", Icon: IconAcademic },

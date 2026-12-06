@@ -50,7 +50,7 @@ const NAV_GROUPS: Array<{ title: string; tabs: NavTab[] }> = [
     title: "Learn",
     tabs: [
       { href: "/learning", Icon: IconAcademic, glyph: "learn", label: "Learn", short: "Learn", hint: "Grammar & phrases" },
-      { href: "/chat", Icon: IconAI, glyph: "ai", label: "Intelligence", short: "SI", hint: "Siamsil Intelligence — retrieval assistant" },
+      { href: "/chat", Icon: IconAI, glyph: "ai", label: "SI", short: "SI", hint: "Siamsil Intelligence — retrieval assistant" },
     ],
   },
 ];
@@ -211,7 +211,7 @@ export default function SidebarNav({ children }: { children: ReactNode }) {
             <BrandWordmark />
           </Link>
 
-          {pathname === "/zomidictionary" ? (
+          {pathname === "/chat" ? null : pathname === "/zomidictionary" ? (
             <button type="button" className="shell-topbar-search-btn" aria-label="Focus dictionary search" onClick={() => document.getElementById("dictionary-query")?.focus()}><IconSearch size={18} /></button>
           ) : <>
             <form action="/zomidictionary" method="GET" className="shell-topbar-search" role="search">

@@ -14,7 +14,7 @@ const available = [
   { name: "Bible", detail: "Read and search permitted Zomi Bible editions.", href: "/bible" },
   { name: "Library", detail: "Explore books and cultural resources.", href: "/library" },
   { name: "Learn", detail: "Study phrases and learning materials.", href: "/learning" },
-  { name: "Siamsil AI", detail: "Explore source-grounded language assistance.", href: "/chat" },
+  { name: "SI", detail: "Siamsil Intelligence · Source-grounded language assistance.", href: "/chat" },
   { name: "Church Hub", detail: "A private, in-browser app for members, giving, attendance, events and discipleship classes. Records stay on your device.", href: "/church-manager/index.html" },
 ];
 const planned = [

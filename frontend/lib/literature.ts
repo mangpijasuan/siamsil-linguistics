@@ -11,7 +11,7 @@ export const PRODUCT_LINKS = [
   { label: "Bible", href: "/bible" },
   { label: "Library", href: "/library" },
   { label: "Learn", href: "/learning" },
-  { label: "Intelligence", href: "/chat" },
+  { label: "SI", href: "/chat" },
   { label: "Church Hub", href: "/church-manager/index.html" },
 ] as const;
 
