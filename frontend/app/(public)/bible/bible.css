@@ -532,7 +532,7 @@ html[data-bible-theme="dark"] .sb-sheet .sb-check { color: #D4AF37; }
   html body:has(.sb-root) .shell-topbar .shell-topbar-search { display: none !important; }
 }
 @media (max-width: 390px) {
-  body:has(.sb-root) .shell-topbar .brand-wordmark { --wm-h: 27px; }
+  body:has(.sb-root) .shell-topbar .literature-lockup { --literature-type-size: 23px; --literature-emblem-size: 18px; }
 }
 
 .sb-fieldset { border: 0; margin: 0; padding: 0; }

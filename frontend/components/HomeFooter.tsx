@@ -13,7 +13,7 @@ export default function HomeFooter() {
       <div className="sr-footer-inner">
         <div className="sr-footer-grid">
           <div className="sr-footer-brand">
-            <Link href="/" aria-label="Siamsil home"><BrandWordmark variant="white" /></Link>
+            <Link href="/" aria-label="Siamsil Literature home"><BrandWordmark variant="white" /></Link>
             <p>Siamsil Literature · A digital home for language, literature and cultural preservation.</p>
             <p className="sr-footer-language"><span>ISO 639-3</span> · Zomi</p>
             <p>Sources are identified where available. Unreviewed language material is labelled and source permissions govern its use.</p>
