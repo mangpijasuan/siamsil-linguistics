@@ -264,3 +264,77 @@ test("each user action gets its own idempotency key in the accepted shape", () =
   assert.match(a, /^[0-9a-f]{32}$/);
   assert.notEqual(a, b);
 });
+
+import { changesBetween, clean, draftFrom, listText, problemWith, wordDiff } from "../../components/studio/edit.ts";
+import { parseEntryEdit, parseSenseEdit } from "./writes.ts";
+import type { SenseDetail } from "../../components/studio/types.ts";
+
+// Placeholder text stands in for Zomi; tests never invent Zomi language data.
+const sense = {
+  id: "ZS-000001", entry_id: "ZE-000001", headword: "water", part_of_speech: "n", entry_type: "word", source_id: "src", definition_en: "a clear liquid",
+  zomi: "ZOMI_PLACEHOLDER", usage_tier: "A", domain: null, status: "in_review", review_status: "in_review", row_version: 3, content_hash: H,
+  approval_currency: "none", explanation_ctd: null, sense_number: 1, source_title: null, rights: {}, rights_notice: "",
+  equivalents: [{ language: "ctd", kind: "equivalent", position: 1, text: "ZOMI_PLACEHOLDER" }],
+  examples: [{ kind: "example", position: 1, english: "Drink water.", ctd: null }],
+} as unknown as SenseDetail;
+
+test("an unchanged form is no change, and only real differences are listed", () => {
+  assert.deepEqual(changesBetween(sense, draftFrom(sense)), {});
+  const draft = draftFrom(sense);
+  draft.definition_en = "  a clear liquid  "; // whitespace only
+  draft.domain = "";
+  assert.deepEqual(changesBetween(sense, draft), {});
+  draft.definition_en = "a clear, drinkable liquid";
+  draft.usage_tier = "b";
+  draft.examples = [];
+  assert.deepEqual(changesBetween(sense, draft), { definition_en: "a clear, drinkable liquid", usage_tier: "B", examples: [] });
+  assert.equal(clean("é"), "é");
+});
+
+test("the form names a problem the API would refuse, such as removing all Zomi", () => {
+  const draft = draftFrom(sense);
+  assert.equal(problemWith(sense, draft), null);
+  draft.equivalents = [];
+  assert.match(problemWith(sense, draft) ?? "", /keep its Zomi/);
+  draft.equivalents = draftFrom(sense).equivalents;
+  draft.usage_tier = "ABC";
+  assert.match(problemWith(sense, draft) ?? "", /Usage tier/);
+});
+
+test("the word difference marks removed and added words and keeps the text readable", () => {
+  const { before, after } = wordDiff("a clear liquid", "a clear drinkable liquid");
+  assert.equal(before.map((p) => p.text).join(""), "a clear liquid");
+  assert.equal(after.map((p) => p.text).join(""), "a clear drinkable liquid");
+  assert.deepEqual(before.filter((p) => p.kind !== "same"), []);
+  assert.deepEqual(after.filter((p) => p.kind === "added").map((p) => p.text.trim()), ["drinkable"]);
+  const swap = wordDiff("one two", "one three");
+  assert.deepEqual(swap.before.filter((p) => p.kind === "removed").map((p) => p.text), ["two"]);
+  assert.deepEqual(swap.after.filter((p) => p.kind === "added").map((p) => p.text), ["three"]);
+  assert.deepEqual(wordDiff("", "new"), { before: [], after: [{ kind: "added", text: "new" }] });
+  assert.ok(listText(sense.equivalents as never).includes("ctd"));
+});
+
+const edit = { changes: { definition_en: "x" }, expected_row_version: 3, expected_content_hash: H, idempotency_key: "a".repeat(32) };
+
+test("a sense edit is accepted only in its exact shape, and only with editable fields", () => {
+  assert.deepEqual(parseSenseEdit(edit), edit);
+  assert.deepEqual(parseSenseEdit({ ...edit, reason: "  fix  " })?.reason, "fix");
+  const bad: unknown[] = [
+    null, [], {}, { ...edit, extra: 1 }, { ...edit, changes: {} }, { ...edit, changes: { status: "approved" } }, { ...edit, changes: { review_status: "approved" } },
+    { ...edit, changes: { definition_en: 5 } }, { ...edit, changes: { usage_tier: "abc" } }, { ...edit, changes: { equivalents: [{ language: "en", kind: "equivalent", text: "x" }] } },
+    { ...edit, changes: { equivalents: [{ language: "ctd", kind: "equivalent", text: "  " }] } }, { ...edit, changes: { examples: [{ kind: "example", english: null, ctd: null }] } },
+    { ...edit, changes: { equivalents: Array.from({ length: 101 }, () => ({ language: "ctd", kind: "equivalent", text: "x" })) } },
+    { ...edit, expected_row_version: 0 }, { ...edit, expected_content_hash: "x" }, { ...edit, idempotency_key: "short" }, { ...edit, reason: "x".repeat(4001) },
+  ];
+  for (const value of bad) assert.equal(parseSenseEdit(value), null, JSON.stringify(value)?.slice(0, 70));
+});
+
+test("an entry edit takes only headword, part of speech and type, and never a merge or delete", () => {
+  const entry = { changes: { headword: "water" }, expected_row_version: 2, idempotency_key: "b".repeat(32) };
+  assert.deepEqual(parseEntryEdit(entry), entry);
+  assert.deepEqual(parseEntryEdit({ ...entry, changes: { part_of_speech: null, entry_type: "term" } })?.changes, { part_of_speech: null, entry_type: "term" });
+  const bad: unknown[] = [null, {}, { ...entry, changes: {} }, { ...entry, changes: { status: "merged" } }, { ...entry, changes: { merge_into: "ZE-000002" } },
+    { ...entry, changes: { headword: "  " } }, { ...entry, changes: { entry_type: "verb" } }, { ...entry, changes: { part_of_speech: "x".repeat(17) } },
+    { ...entry, expected_row_version: 0 }, { ...entry, extra: true }];
+  for (const value of bad) assert.equal(parseEntryEdit(value), null, JSON.stringify(value)?.slice(0, 70));
+});

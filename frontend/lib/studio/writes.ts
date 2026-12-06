@@ -84,3 +84,110 @@ export function safeWriteError(status: number, upstream: unknown): SafeError | n
   }
   return { status: httpStatus, body: { error: { code, message, ...(Object.keys(kept).length ? { details: [kept] } : {}) } } };
 }
+
+/* ── Edits (RC-5c) ─────────────────────────────────────────────────────────────────────────────────────────────────── */
+
+export type Equivalent = { language: "ctd" | "my"; kind: "equivalent" | "gloss"; text: string };
+export type Example = { kind: "example" | "phrase"; english: string | null; ctd: string | null };
+export type SenseChanges = Partial<{
+  definition_en: string | null; explanation_ctd: string | null; usage_tier: string | null; domain: string | null;
+  equivalents: Equivalent[]; examples: Example[];
+}>;
+export type SenseEditRequest = { changes: SenseChanges; expected_row_version: number; expected_content_hash: string; reason?: string; idempotency_key: string };
+export type EntryChanges = Partial<{ headword: string; part_of_speech: string | null; entry_type: "word" | "term" | "name" | "phrase" }>;
+export type EntryEditRequest = { changes: EntryChanges; expected_row_version: number; reason?: string; idempotency_key: string };
+
+const MAX_TEXT = 4000;
+const MAX_ROWS = 100;
+
+function nullableText(value: unknown): value is string | null {
+  return value === null || text(value, MAX_TEXT);
+}
+
+function parseSenseChanges(value: unknown): SenseChanges | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  const names = Object.keys(record);
+  if (names.length === 0 || names.length > 6) return null;
+  const out: SenseChanges = {};
+  for (const name of names) {
+    const item = record[name];
+    switch (name) {
+      case "definition_en": case "explanation_ctd": case "domain":
+        if (!nullableText(item)) return null;
+        out[name] = item;
+        break;
+      case "usage_tier":
+        if (item !== null && !(typeof item === "string" && /^[A-Z0-9]{1,2}$/.test(item))) return null;
+        out.usage_tier = item;
+        break;
+      case "equivalents": {
+        if (!Array.isArray(item) || item.length > MAX_ROWS) return null;
+        const rows: Equivalent[] = [];
+        for (const row of item) {
+          const r = exactKeys(row, ["language", "kind", "text"], ["language", "kind", "text"]);
+          if (!r || (r.language !== "ctd" && r.language !== "my") || (r.kind !== "equivalent" && r.kind !== "gloss")) return null;
+          if (!text(r.text, MAX_TEXT) || !r.text.trim()) return null;
+          rows.push({ language: r.language, kind: r.kind, text: r.text });
+        }
+        out.equivalents = rows;
+        break;
+      }
+      case "examples": {
+        if (!Array.isArray(item) || item.length > MAX_ROWS) return null;
+        const rows: Example[] = [];
+        for (const row of item) {
+          const r = exactKeys(row, ["kind", "english", "ctd"], ["kind", "english", "ctd"]);
+          if (!r || (r.kind !== "example" && r.kind !== "phrase") || !nullableText(r.english) || !nullableText(r.ctd)) return null;
+          if (!(r.english && r.english.trim()) && !(r.ctd && r.ctd.trim())) return null;
+          rows.push({ kind: r.kind, english: r.english, ctd: r.ctd });
+        }
+        out.examples = rows;
+        break;
+      }
+      default:
+        return null;
+    }
+  }
+  return out;
+}
+
+export function parseSenseEdit(body: unknown): SenseEditRequest | null {
+  const record = exactKeys(body, ["changes", "expected_row_version", "expected_content_hash", "reason", "idempotency_key"],
+    ["changes", "expected_row_version", "expected_content_hash", "idempotency_key"]);
+  if (!record) return null;
+  const changes = parseSenseChanges(record.changes);
+  const { expected_row_version: version, expected_content_hash: hash, reason, idempotency_key: key } = record;
+  if (!changes) return null;
+  if (typeof version !== "number" || !Number.isInteger(version) || version < 1 || version > 2_000_000_000) return null;
+  if (typeof hash !== "string" || !HASH.test(hash)) return null;
+  if (typeof key !== "string" || !KEY.test(key)) return null;
+  if (reason !== undefined && !text(reason, MAX_TEXT)) return null;
+  return { changes, expected_row_version: version, expected_content_hash: hash, idempotency_key: key,
+    ...(typeof reason === "string" && reason.trim() ? { reason: reason.trim() } : {}) };
+}
+
+export function parseEntryEdit(body: unknown): EntryEditRequest | null {
+  const record = exactKeys(body, ["changes", "expected_row_version", "reason", "idempotency_key"], ["changes", "expected_row_version", "idempotency_key"]);
+  if (!record) return null;
+  const raw = exactKeys(record.changes, ["headword", "part_of_speech", "entry_type"], []);
+  if (!raw || Object.keys(raw).length === 0) return null;
+  const changes: EntryChanges = {};
+  if ("headword" in raw) {
+    if (!text(raw.headword, 200) || !raw.headword.trim()) return null;
+    changes.headword = raw.headword;
+  }
+  if ("part_of_speech" in raw) {
+    if (raw.part_of_speech !== null && !(text(raw.part_of_speech, 16))) return null;
+    changes.part_of_speech = raw.part_of_speech as string | null;
+  }
+  if ("entry_type" in raw) {
+    if (!["word", "term", "name", "phrase"].includes(raw.entry_type as string)) return null;
+    changes.entry_type = raw.entry_type as EntryChanges["entry_type"];
+  }
+  const { expected_row_version: version, reason, idempotency_key: key } = record;
+  if (typeof version !== "number" || !Number.isInteger(version) || version < 1 || version > 2_000_000_000) return null;
+  if (typeof key !== "string" || !KEY.test(key)) return null;
+  if (reason !== undefined && !text(reason, MAX_TEXT)) return null;
+  return { changes, expected_row_version: version, idempotency_key: key, ...(typeof reason === "string" && reason.trim() ? { reason: reason.trim() } : {}) };
+}

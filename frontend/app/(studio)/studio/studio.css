@@ -112,3 +112,27 @@ html:has(.studio-root) { scroll-padding-top: 84px; }
 .studio-confirm:disabled { opacity: .6; }
 .studio-root dialog :is(button, textarea):focus-visible { outline: 3px solid var(--ds-focus); outline-offset: 2px; }
 @media (forced-colors: active) { .studio-dialog { border: 2px solid CanvasText; } .studio-confirm { border: 1px solid ButtonText; } }
+
+/* ── Edit form and side-by-side diff (RC-5c) ─────────────────────────────────────────────────────────────────────── */
+.studio-edit-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.studio-edit { margin: 14px 0; padding: 14px; border: 1px solid var(--ds-line); border-radius: 12px; background: var(--ds-surface-2); }
+.studio-edit h3 { margin: 0 0 8px; font-size: 16px; }
+.studio-edit .studio-field input, .studio-edit .studio-edit-row input, .studio-edit .studio-edit-row select, .studio-edit .studio-field select { width: 100%; min-height: 40px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--ds-ink-3); background: var(--ds-surface); color: var(--ds-ink); font: inherit; }
+.studio-edit-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.studio-edit-list { margin: 14px 0 0; padding: 10px; border: 1px solid var(--ds-line); border-radius: 10px; }
+.studio-edit-list legend { padding: 0 6px; font-size: 14px; font-weight: 700; }
+.studio-edit-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-bottom: 10px; }
+.studio-edit-row label { display: grid; gap: 3px; font-size: 13px; font-weight: 600; min-width: 110px; }
+.studio-edit-row .studio-edit-grow { flex: 1 1 200px; }
+.studio-note-warn { border-inline-start-color: var(--ds-red); }
+.studio-diff { margin: 16px 0 4px; }
+.studio-diff h4 { margin: 0 0 6px; font-size: 14px; }
+.studio-diff-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 14px; }
+.studio-diff-table th, .studio-diff-table td { padding: 8px 10px; border: 1px solid var(--ds-line); text-align: start; vertical-align: top; overflow-wrap: anywhere; white-space: pre-wrap; background: var(--ds-surface); }
+.studio-diff-table thead th { background: var(--ds-surface-2); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.studio-diff-table tbody th { width: 22%; font-weight: 700; }
+.studio-diff-removed { text-decoration: line-through; background: rgba(224, 0, 0, .14); border-radius: 3px; padding: 0 2px; }
+.studio-diff-added { text-decoration: underline; text-decoration-thickness: 2px; background: rgba(212, 175, 55, .22); border-radius: 3px; padding: 0 2px; }
+.studio-diff-empty { color: var(--ds-ink-3); font-style: italic; }
+@media (max-width: 640px) { .studio-edit-pair { grid-template-columns: 1fr; } .studio-diff-table { font-size: 13px; } .studio-diff-table tbody th { width: 28%; } }
+@media (forced-colors: active) { .studio-diff-removed, .studio-diff-added { background: none; forced-color-adjust: auto; } }

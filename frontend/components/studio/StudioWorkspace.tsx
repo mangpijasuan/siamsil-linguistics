@@ -4,6 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import BrandWordmark from "@/components/BrandWordmark";
 import DecisionPanel, { type SubmitResult } from "./DecisionPanel";
+import EditPanel, { type EditResult } from "./EditPanel";
+import EntryEditPanel, { type EntryEditResult, type EntryInfo } from "./EntryEditPanel";
+import type { EntryChanges, SenseChanges } from "@/lib/studio/writes";
 import { ACTION_LABEL, type DecisionAction } from "./transitions";
 import { displayState, type HistoryItem, type SenseDetail, type SensePage, type SenseRow, type Summary } from "./types";
 
@@ -18,7 +21,7 @@ const LABEL: Record<string, string> = {
   unreviewed: "Unreviewed", needs_correction: "Needs correction",
 };
 
-type Failure = { code: string; message: string } | null;
+type Failure = { code: string; message: string; details?: Record<string, string | number>[] } | null;
 
 async function call<T>(path: string, init?: RequestInit): Promise<{ ok: true; data: T } | { ok: false; error: NonNullable<Failure> }> {
   try {
@@ -26,7 +29,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<{ ok: true; da
     const body = await response.json().catch(() => null);
     if (response.ok) return { ok: true, data: body as T };
     const error = body?.error;
-    return { ok: false, error: { code: String(error?.code ?? "unavailable"), message: String(error?.message ?? "The review service is unavailable. Try again shortly.") } };
+    return { ok: false, error: { code: String(error?.code ?? "unavailable"), message: String(error?.message ?? "The review service is unavailable. Try again shortly."), ...(Array.isArray(error?.details) ? { details: error.details } : {}) } };
   } catch {
     return { ok: false, error: { code: "unavailable", message: "The review service could not be reached." } };
   }
@@ -62,6 +65,9 @@ export default function StudioWorkspace() {
   const [notice, setNotice] = useState<string | null>(null);
   const [pane, setPane] = useState<"list" | "detail">("list");
   const [ended, setEnded] = useState(false);
+  const [editing, setEditing] = useState<"sense" | "entry" | null>(null);
+  const [entryInfo, setEntryInfo] = useState<EntryInfo | null>(null);
+  const [dirty, setDirty] = useState(false);
   const listRequest = useRef(0);
   const detailRequest = useRef(0);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -73,6 +79,16 @@ export default function StudioWorkspace() {
     listRequest.current += 1; detailRequest.current += 1; // answers still on their way are ignored
     setItems([]); setNext(null); setDetail(null); setHistory(null); setSummary(null); setSelected(null); setEnded(true);
   }, []);
+
+  // Unsaved edits are never dropped silently: leaving the sense (another sense, the list, sign-out) asks first.
+  const confirmLeave = useCallback(() => !dirty || window.confirm("You have unsaved edits. Discard them?"), [dirty]);
+  const stopEditing = useCallback(() => { setEditing(null); setEntryInfo(null); setDirty(false); }, []);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
   const load = useCallback(async (reset: boolean, cursor: string | null) => {
     const id = ++listRequest.current;
@@ -117,6 +133,8 @@ export default function StudioWorkspace() {
   }, [endSession]);
 
   async function open(id: string) {
+    if (id !== selected && !confirmLeave()) return;
+    if (id !== selected) stopEditing();
     const request = ++detailRequest.current;
     setNotice((current) => (current && current.endsWith(`Opened ${id}.`) ? current : null));
     setSelected(id); setPane("detail"); setDetail(null); setHistory(null); setDetailError(null); setHistoryError(null);
@@ -136,12 +154,15 @@ export default function StudioWorkspace() {
   }
 
   function closeDetail() {
+    if (!confirmLeave()) return;
+    stopEditing();
     setPane("list");
     const id = selected;
     requestAnimationFrame(() => { if (id) rowRefs.current[id]?.focus(); });
   }
 
   async function signOut() {
+    if (!confirmLeave()) return;
     setSignOutError(null);
     const result = await call("/studio/logout", { method: "POST", headers: { "x-studio-request": "1" } });
     // A 401 means the session was already gone; any other failure means it may still be live, so say so and stay.
@@ -174,6 +195,70 @@ export default function StudioWorkspace() {
     setNotice(`${ACTION_LABEL[action].past} ${sense.id}.${following ? ` Opened ${following.id}.` : ""}`);
     if (following) void open(following.id);
     else { setDetail(sense); void call<{ items: HistoryItem[] }>(`/studio/api/senses/${sense.id}/history`).then((r) => { if (r.ok) setHistory(r.data.items); }); }
+  }
+
+  /** Load the current sense without closing the edit form, so the owner's draft can be compared with it. */
+  async function refreshDetail() {
+    if (!detail) return;
+    const result = await call<SenseDetail>(`/studio/api/senses/${detail.id}`);
+    if (result.ok) {
+      setDetail(result.data);
+      setItems((current) => current.map((row) => (row.id === result.data.id ? { ...row, ...rowFrom(result.data) } : row)));
+    } else if (result.error.code === "session_expired") endSession();
+    else setDetailError(result.error);
+  }
+
+  async function saveSense(changes: SenseChanges, reason: string, key: string): Promise<EditResult> {
+    if (!detail) return { ok: false, code: "not_found", message: "Nothing is open." };
+    const result = await call<{ replayed: boolean; outcome: { revision_no?: number }; sense: SenseDetail }>(`/studio/api/senses/${detail.id}/edit`, {
+      method: "POST", headers: { "content-type": "application/json", "x-studio-request": "1" },
+      body: JSON.stringify({ changes, expected_row_version: detail.row_version, expected_content_hash: detail.content_hash, idempotency_key: key, ...(reason ? { reason } : {}) }),
+    });
+    if (result.ok) return { ok: true, sense: result.data.sense, revisionNo: typeof result.data.outcome?.revision_no === "number" ? result.data.outcome.revision_no : null };
+    if (result.error.code === "session_expired") endSession();
+    return { ok: false, code: result.error.code, message: result.error.message };
+  }
+
+  function onSenseSaved(sense: SenseDetail, revisionNo: number | null) {
+    stopEditing();
+    setDetail(sense);
+    setItems((current) => current.map((row) => (row.id === sense.id ? { ...row, ...rowFrom(sense) } : row)));
+    void call<Summary>("/studio/api/summary").then((r) => { if (r.ok) setSummary(r.data); });
+    void call<{ items: HistoryItem[] }>(`/studio/api/senses/${sense.id}/history`).then((r) => { if (r.ok) setHistory(r.data.items); });
+    setNotice(`Saved${revisionNo ? ` revision ${revisionNo}` : ""} for ${sense.id}. It is back in review. Nothing was approved.`);
+  }
+
+  async function startEntryEdit() {
+    if (!detail) return;
+    const result = await call<EntryInfo>(`/studio/api/entries/${detail.entry_id}`);
+    if (!result.ok) {
+      if (result.error.code === "session_expired") return endSession();
+      return setDetailError(result.error);
+    }
+    setEntryInfo(result.data);
+    setEditing("entry");
+  }
+
+  async function saveEntry(changes: EntryChanges, reason: string, key: string): Promise<EntryEditResult> {
+    if (!entryInfo) return { ok: false, code: "not_found", message: "Nothing is open." };
+    const result = await call<{ outcome: { revision_no?: number } }>(`/studio/api/entries/${entryInfo.id}/edit`, {
+      method: "POST", headers: { "content-type": "application/json", "x-studio-request": "1" },
+      body: JSON.stringify({ changes, expected_row_version: entryInfo.row_version, idempotency_key: key, ...(reason ? { reason } : {}) }),
+    });
+    if (result.ok) return { ok: true, revisionNo: typeof result.data.outcome?.revision_no === "number" ? result.data.outcome.revision_no : null };
+    if (result.error.code === "session_expired") endSession();
+    const collision = result.error.details?.[0]?.colliding_entry_id;
+    return { ok: false, code: result.error.code, message: result.error.message, ...(typeof collision === "string" ? { collidingEntryId: collision } : {}) };
+  }
+
+  async function onEntrySaved(revisionNo: number | null) {
+    const id = detail?.id;
+    const entry = entryInfo?.id;
+    stopEditing();
+    if (!id) return;
+    await open(id);
+    void load(true, null);
+    setNotice(`Saved${revisionNo ? ` revision ${revisionNo}` : ""} for entry ${entry}. Approvals of its senses are now stale. Nothing was approved.`);
   }
 
   function showCurrent() {
@@ -283,6 +368,14 @@ export default function StudioWorkspace() {
           {selected && !detail && !detailError ? <p>Loading…</p> : null}
           {notice ? <p role="status" className="studio-note">{notice}</p> : null}
           {detail ? <Detail detail={detail} history={history} historyError={historyError}
+            editing={editing}
+            onEditSense={() => setEditing("sense")}
+            onEditEntry={() => void startEntryEdit()}
+            editor={editing === "sense"
+              ? <EditPanel key={detail.id} sense={detail} save={saveSense} onSaved={onSenseSaved} onConflict={() => void refreshDetail()} onDirty={setDirty} onCancel={() => { if (confirmLeave()) stopEditing(); }} />
+              : editing === "entry" && entryInfo
+                ? <EntryEditPanel key={entryInfo.id} entry={entryInfo} save={saveEntry} onSaved={(n) => void onEntrySaved(n)} onDirty={setDirty} onCancel={() => { if (confirmLeave()) stopEditing(); }} />
+                : null}
             decisions={<DecisionPanel sense={detail} submit={submitDecision} onDecided={onDecided} onConflict={showCurrent} />} /> : null}
         </section>
        </div>
@@ -296,13 +389,18 @@ function rowFrom(sense: SenseDetail): SenseRow {
   return { id, entry_id, headword, part_of_speech, entry_type, source_id, definition_en, zomi, usage_tier, domain, status, review_status, row_version, content_hash, approval_currency };
 }
 
-function Detail({ detail, history, historyError, decisions }: { detail: SenseDetail; history: HistoryItem[] | null; historyError: Failure; decisions: React.ReactNode }) {
+function Detail({ detail, history, historyError, decisions, editing, editor, onEditSense, onEditEntry }: { detail: SenseDetail; history: HistoryItem[] | null; historyError: Failure; decisions: React.ReactNode; editing: "sense" | "entry" | null; editor: React.ReactNode; onEditSense: () => void; onEditEntry: () => void }) {
   return (
     <article className="studio-article">
       <h2><span lang="ctd">{detail.headword}</span>{detail.part_of_speech ? <span className="studio-pos"> ({detail.part_of_speech})</span> : null}</h2>
       <p><StateBadge row={detail} /> <span className="studio-meta">{detail.id} · {detail.entry_id} · version {detail.row_version}</span></p>
       {detail.approval_currency === "stale" ? <p className="studio-note" role="note">An earlier approval no longer matches the current content.</p> : null}
-      {decisions}
+      {editing ? <>{editor}<p className="studio-meta">Decisions are unavailable while you edit. Save or discard the edit first.</p></> : <>
+        {detail.status === "published"
+          ? <p className="studio-meta">Published senses are read-only here, so they cannot be edited.</p>
+          : <p className="studio-edit-buttons"><button type="button" className="studio-button" onClick={onEditSense}>Edit sense</button> <button type="button" className="studio-button" onClick={onEditEntry}>Edit entry</button></p>}
+        {decisions}
+      </>}
       <dl className="studio-fields">
         <dt>English</dt><dd lang="en">{detail.definition_en ?? "—"}</dd>
         <dt>Zomi</dt><dd lang="ctd">{detail.zomi || "—"}</dd>
