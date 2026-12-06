@@ -79,6 +79,8 @@ export default function TranslateClient({
   // labels always use `direction`, so they never show one direction's text under the other's names.
   const [selected, setSelected] = useState<Direction>(direction);
   const [copied, setCopied] = useState(false);
+  // Longer text is kept in this page only and never put in the address bar (history, logs, referrers).
+  const [localLong, setLocalLong] = useState<{ text: string; direction: Direction } | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [pending, startTransition] = useTransition();
   const recent = useRecentSearches("translate");
@@ -96,10 +98,13 @@ export default function TranslateClient({
 
   useEffect(() => {
     if (query) pushHistory("translate", query);
-  }, [query]);
+    // An older link that carried long text in the address: drop it from the visible URL.
+    if (query && isLongText(query)) window.history.replaceState(null, "", translateHref("", direction));
+  }, [query, direction]);
 
   const currentLookup = isCurrentLookup(text, selected, query, direction);
   const showLookup = currentLookup && !pending;
+  const longLookup = !!localLong && text.trim() === localLong.text && selected === localLong.direction;
   const primary = showLookup ? initialResults[0] ?? null : null;
   const shown = languages(direction);
   const chosen = languages(selected);
@@ -109,6 +114,12 @@ export default function TranslateClient({
 
   function submit(next: string, nextDirection: Direction = selected) {
     if (pending || next.length > MAX_LENGTH) return;
+    if (isLongText(next)) {
+      setLocalLong({ text: next.trim(), direction: nextDirection });
+      window.history.replaceState(null, "", translateHref("", nextDirection));
+      return;
+    }
+    setLocalLong(null);
     startTransition(() => {
       router.push(translateHref(next, nextDirection));
     });
@@ -241,6 +252,7 @@ export default function TranslateClient({
             <div className="tr-panel-label">{chosen.target.name} · Translation</div>
             {pending ? <p className="tr-output-placeholder" role="status">Looking up {chosen.source.name} → {chosen.target.name}…</p> :
               showLookup && error ? <div className="tr-error" role="alert">{error}{" "}<button type="button" className="tr-retry" onClick={() => startTransition(() => router.refresh())}>Try again</button></div> :
+              longLookup ? <p className="tr-output-placeholder">Longer text is not stored or put in the page address. It is translated below by the experimental machine translation, if it is available.</p> :
               primary && primarySides ? <>
                 <p className="tr-output-text" lang={shown.target.code}>{primarySides.target}</p>
                 <p className="tr-matched-source"><strong>Matched source:</strong> <span lang={shown.source.code}>{primarySides.source}</span></p>
@@ -249,7 +261,7 @@ export default function TranslateClient({
               </> : showLookup ? isLongText(query) ? <div className="tr-output-empty"><p className="tr-empty-title">No stored match for longer text</p><p className="tr-empty-text">Stored matches are for single words and short phrases. Longer text is translated by the experimental machine translation below, if it is available.</p></div> :
               <div className="tr-output-empty"><p className="tr-empty-title">No stored match</p><p className="tr-empty-text">Try a single word, check spelling, or search the dictionary.</p><div className="tr-empty-links"><Link className="tr-link" href={translateHref(query, reverseDirection(direction))}>Reverse lookup →</Link><Link className="tr-link" href={`/zomidictionary?q=${encodeURIComponent(query)}&dir=${direction}`}>Search dictionary →</Link></div></div> :
               <p className="tr-output-placeholder">{text.trim() ? "Select Translate to look up this text." : "Your translation will appear here."}</p>}
-            {showLookup && <ExperimentalTranslation query={query} direction={direction} />}
+            {(showLookup || longLookup) && <ExperimentalTranslation query={longLookup && localLong ? localLong.text : query} direction={longLookup && localLong ? localLong.direction : direction} />}
           </section>
         </div>
         </form>
