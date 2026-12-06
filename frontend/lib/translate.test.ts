@@ -87,6 +87,7 @@ test("swapping twice returns to the starting direction", () => {
 
 test("language pickers expose only supported translation pairs and avoid same-language requests", () => {
   assert.deepEqual(languageOptions("source").map(language => language.code), ["en", "ctd"]);
+  assert.deepEqual(languageOptions("source").map(language => language.pickerName), ["English", "Zomi"]);
   assert.deepEqual(new Set(languageOptions("target").map(language => language.code)), new Set(["ctd", "en"]));
   assert.equal(selectLanguage("en-ctd", "source", "ctd"), "ctd-en");
   assert.equal(selectLanguage("en-ctd", "target", "en"), "ctd-en");

@@ -18,6 +18,8 @@ const available = [
   { name: "Church Hub", detail: "A private, in-browser app for members, giving, attendance, events and discipleship classes. Records stay on your device.", href: "/church-manager/index.html" },
 ];
 const planned = [
+  { name: "Siamsil Publisher", detail: "Original manuscripts, rights review and author royalties.", href: "/publisher" },
+  { name: "Siamsil Bookstore", detail: "Free and paid digital editions, with purchases through Siamsil Pay when available.", href: "/bookstore" },
   { name: "iOS & Android", detail: "Native-feeling mobile apps for Siamsil language tools." },
   { name: "Review Center", detail: "Secure editorial verification workspace, currently in development." },
 ];
@@ -33,7 +35,7 @@ export default function ProductsPage() {
       <div className="svc-section-head"><p className="svc-eyebrow">AVAILABLE EXPERIENCES</p><h2>Explore Siamsil</h2></div>
       <div className="svc-grid">{available.map((item) => <Link className="svc-card svc-product" href={item.href} key={item.name}><span className="svc-tag">Explore</span><h3>{item.name}</h3><p>{item.detail}</p><span className="svc-link">Open product →</span></Link>)}</div>
       <div className="svc-section-head svc-later"><p className="svc-eyebrow">ROADMAP</p><h2>In development or planned</h2><p>These are not advertised as released products.</p></div>
-      <div className="svc-grid">{planned.map((item) => <article className="svc-card" key={item.name}><span className="svc-tag">Not released</span><h3>{item.name}</h3><p>{item.detail}</p></article>)}</div>
+      <div className="svc-grid">{planned.map((item) => <article className="svc-card" key={item.name}><span className="svc-tag">Not released</span><h3>{item.name}</h3><p>{item.detail}</p>{item.href && <Link className="svc-link" href={item.href}>Explore roadmap →</Link>}</article>)}</div>
     </div>
   </div>;
 }

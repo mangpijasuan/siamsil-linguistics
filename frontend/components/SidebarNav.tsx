@@ -3,17 +3,16 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import BrandWordmark from "@/components/BrandWordmark";
+import PublicHeader from "@/components/PublicHeader";
+import { isWebsiteRoute } from "@/lib/literature";
 import { usePathname } from "next/navigation";
 import {
   IconAI,
   IconAcademic,
   IconBook,
   IconCross,
-  IconHelp,
   IconHome,
-  IconInfo,
   IconLibrary,
-  IconResources,
   IconSearch,
   IconTranslate,
   IconUser,
@@ -57,13 +56,6 @@ const NAV_GROUPS: Array<{ title: string; tabs: NavTab[] }> = [
 ];
 const COMMUNITY_TABS: NavTab[] = [
   { href: "/church-manager/index.html", Icon: IconHome, glyph: "church", label: "Church", short: "Church", hint: "People, giving & learning", plain: true },
-];
-const ABOUT_TABS: NavTab[] = [
-  { href: "/services", Icon: IconResources, glyph: "resources", label: "Services", short: "Services", hint: "Web, mobile & AI development" },
-  { href: "/products", Icon: IconLibrary, glyph: "library", label: "Products", short: "Products", hint: "Explore Siamsil apps" },
-  { href: "/resources", Icon: IconResources, glyph: "resources", label: "Resources", short: "Resources", hint: "Where our data comes from" },
-  { href: "/about", Icon: IconInfo, glyph: "about", label: "About", short: "About", hint: "What Siamsil is" },
-  { href: "/help", Icon: IconHelp, glyph: "help", label: "Help", short: "Help", hint: "Using Siamsil" },
 ];
 const PROFILE_TAB: NavTab = { href: "/workspace", Icon: IconUser, glyph: "profile", label: "Workspace", short: "Workspace", hint: "Local saved words, progress & appearance" };
 
@@ -123,11 +115,6 @@ function Navigation({ pathname, onNavigate }: { pathname: string; onNavigate?: (
           <NavLink key={tab.href} tab={tab} pathname={pathname} onNavigate={onNavigate} />
         ))}
       </div>
-      <div className="side-panel-group side-panel-group-more">
-        {ABOUT_TABS.map((tab) => (
-          <NavLink key={tab.href} tab={tab} pathname={pathname} onNavigate={onNavigate} />
-        ))}
-      </div>
       <div className="side-panel-group side-panel-group-end">
         <NavLink tab={PROFILE_TAB} pathname={pathname} onNavigate={onNavigate} />
         <div className="drawer-account-actions">
@@ -142,7 +129,7 @@ function Navigation({ pathname, onNavigate }: { pathname: string; onNavigate?: (
 export default function SidebarNav({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const isPublicRoute = pathname === "/" || pathname === "/signin" || pathname === "/signup";
+  const isPublicRoute = isWebsiteRoute(pathname);
   // Reaching a public page (for example with the browser's back button) closes the drawer, so the page scrolls and
   // the drawer is not still open when the application layout returns. Adjusting state while rendering, not in an effect.
   const [seenPath, setSeenPath] = useState(pathname);
@@ -199,21 +186,7 @@ export default function SidebarNav({ children }: { children: ReactNode }) {
   if (isPublicRoute) {
     return (
       <div className="public-landing">
-        <header className="public-header">
-          <Link href="/" aria-label="Siamsil home" className="public-brand">
-            <BrandWordmark />
-          </Link>
-          <nav aria-label="Public navigation">
-            <Link href="/zomidictionary">Dictionary</Link>
-            <Link href="/zomitranslate">Translate</Link>
-            <Link href="/resources">Resources</Link>
-            <Link href="/about">About</Link>
-          </nav>
-          <div className="public-actions">
-            <Link className="public-signin" href="/signin">Sign in</Link>
-            <Link className="public-start" href="/signup">Sign up</Link>
-          </div>
-        </header>
+        <PublicHeader key={pathname} pathname={pathname} />
         <main>{children}</main>
       </div>
     );

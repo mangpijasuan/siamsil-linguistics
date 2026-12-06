@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { IconAI, IconAcademic, IconArrow, IconBook, IconCross, IconChurch, IconInfo, IconLibrary, IconResources, IconSearch, IconTranslate } from "@/components/Icons";
 import HomeFooter from "@/components/HomeFooter";
+import PublishingPreview from "@/components/PublishingPreview";
+import LiteraturePlans from "@/components/LiteraturePlans";
 import { getDailyVerse, getHealth, getWordOfDay } from "@/lib/api";
 import type { BibleVerse, DictionaryEntry } from "@/lib/api";
 import { SITE_URL, websiteJsonLd } from "@/lib/site";
@@ -12,6 +14,7 @@ const FEATURES = [
   { href: "/zomitranslate", title: "Translate", subtitle: "Find stored translations. Unreviewed ones are labelled", Icon: IconTranslate },
   { href: "/chat", title: "Siamsil Intelligence", subtitle: "Source-grounded language help", Icon: IconAI },
   { href: "/bible", title: "Bible", subtitle: "Read, search and study", Icon: IconCross },
+  { href: "/library", title: "Library", subtitle: "Explore books and cultural resources", Icon: IconLibrary },
   { href: "/learning", title: "Learn", subtitle: "Lessons and reviewed phrases", Icon: IconAcademic },
   { href: "/church-manager/index.html", title: "Church Hub", subtitle: "Private, in-browser tools for churches", Icon: IconChurch, plain: true },
 ];
@@ -62,7 +65,7 @@ async function loadHome() {
 }
 function WordPanel({ word }: { word: DictionaryEntry | null }) {
   return <section className="sr-panel sr-daily-card" aria-labelledby="sr-word-heading">
-    <div className="sr-daily-heading"><span className="sr-daily-icon" aria-hidden="true"><IconBook size={22} /></span><div><span className="sr-eyebrow sr-eyebrow-dark">THU TAWLBANG</span><h2 id="sr-word-heading">Word of the Day</h2></div></div>
+    <div className="sr-daily-heading"><span className="sr-daily-icon" aria-hidden="true"><IconBook size={22} /></span><div><span className="sr-eyebrow sr-eyebrow-dark" lang="ctd">Tuni ading Kammal</span><h2 id="sr-word-heading">Word of the Day</h2></div></div>
     {word ? <>
       <div className="sr-daily-body"><p className="sr-daily-label">English headword{word.part_of_speech ? ` · ${word.part_of_speech}` : ""}</p><div className="sr-word">{word.english}</div><p className="sr-word-meaning">{word.zomi || word.definition || "Definition not available"}</p></div>
       <div className="sr-daily-meta"><span className="sr-status">{word.verified ? "Verified entry" : "Unreviewed entry"}</span><dl><div><dt>Source</dt><dd>{word.source || "Not provided"}{word.source_reference ? ` · ${word.source_reference}` : ""}</dd></div></dl></div>
@@ -87,7 +90,7 @@ export default async function Home() {
     {SITE_URL && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: websiteJsonLd(SITE_URL) }} />}
     <section className="sr-hero" aria-labelledby="sr-title">
       <div className="sr-hero-inner">
-        <p className="sr-eyebrow">Zomi language, free for everyone</p>
+        <p className="sr-eyebrow">Siamsil Literature · Zomi language, free for everyone</p>
         <h1 id="sr-title" className="font-playfair sr-title">Preserve the language.<br/><em>Empower the future.</em></h1>
         <p className="sr-summary">Look up words, read the Bible, practice everyday phrases,{" "}<br />and find translations Siamsil already holds.</p>
         <form className="sr-search" action="/zomidictionary" method="GET" role="search">
@@ -98,12 +101,12 @@ export default async function Home() {
         <div className="sr-quick"><span>Try:</span>{SUGGESTIONS.map(term => <Link className="sr-chip" key={term} href={`/zomidictionary?q=${encodeURIComponent(term)}`}>{term}</Link>)}</div>
         <div className="sr-ctas">
           <Link className="sr-cta" href="#free-tools">Explore free tools</Link>
-          <Link className="sr-cta sr-cta-quiet" href="/signup">Account information</Link>
+          <Link className="sr-cta sr-cta-quiet" href="/publisher">Discover publishing</Link>
         </div>
       </div>
     </section>
     <div className="sr-content">
-      <h2 id="free-tools" className="sr-section-title font-playfair">Everything you need to explore Zomi</h2>
+      <h2 id="free-tools" className="sr-section-title font-playfair">Explore Siamsil Literature</h2>
       <p className="sr-trust-line">Sources identified where available · Unreviewed translations labelled · <Link href="/resources">Explore our sources</Link></p>
       <nav className="sr-features" aria-label="Explore Siamsil">
         {FEATURES.map(({href,title,subtitle,Icon,plain}) => { const Anchor = plain ? "a" : Link; return <Anchor className="sr-feature" href={href} key={href}>
@@ -113,6 +116,7 @@ export default async function Home() {
           <IconArrow className="sr-feature-arrow" size={17}/>
         </Anchor>; })}
       </nav>
+      <PublishingPreview />
       {stats.length > 0 && <dl className="sr-metrics">{stats.map(stat => <div className="sr-metric" key={stat.label}><span className="sr-metric-icon"><StatIcon kind={STAT_KINDS[stat.label]} /></span><div><dd><strong>{compact(stat.value)}</strong></dd><dt><span>{stat.label}</span></dt></div></div>)}<div className="sr-metric"><span className="sr-metric-icon"><StatIcon kind="global" /></span><div><dd><strong>Global</strong></dd><dt><span>For the Zomi community worldwide</span></dt></div></div></dl>}
       <div className="sr-reference-grid">
         <VersePanel verse={verse} />
@@ -122,6 +126,7 @@ export default async function Home() {
         <div className="sr-reference-section-heading"><div><p className="sr-reference-kicker">REFERENCE COLLECTION</p><h2 id="sr-resources-heading">Featured Resources</h2></div><Link href="/resources">Explore sources <IconArrow size={16} /></Link></div>
         <ul className="sr-resource-rail">{RESOURCES.map(({href,title,note,Icon}) => <li key={href}><Link href={href}><span className="sr-rail-icon" aria-hidden="true"><Icon size={22} /></span><span className="sr-rail-copy"><strong>{title}</strong><small>{note}</small></span><IconArrow className="sr-rail-arrow" size={16} /></Link></li>)}</ul>
       </section>
+      <LiteraturePlans />
       <div className="sr-about">
         <section className="sr-panel sr-free" aria-labelledby="sr-free-heading">
           <span className="sr-eyebrow sr-eyebrow-dark">FREE TO USE</span>

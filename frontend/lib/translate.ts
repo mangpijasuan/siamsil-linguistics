@@ -11,7 +11,7 @@
 // must not appear in translation pickers. New pairs also need backend/API and orientPair support.
 export const LANGUAGE_REGISTRY = {
   en: { code: "en", name: "English", pickerName: "English" },
-  ctd: { code: "ctd", name: "Zomi", pickerName: "Zomi (ctd)" },
+  ctd: { code: "ctd", name: "Zomi", pickerName: "Zomi" },
 } as const;
 export type LanguageCode = keyof typeof LANGUAGE_REGISTRY;
 export type Language = (typeof LANGUAGE_REGISTRY)[LanguageCode];
