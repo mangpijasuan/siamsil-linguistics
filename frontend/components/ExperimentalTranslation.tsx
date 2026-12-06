@@ -10,7 +10,7 @@ import {
   getExperimentalTranslationStatus,
   translateExperimental,
 } from "@/lib/api";
-import { type Direction, languages } from "@/lib/translate";
+import { type Direction, languages, splitSentences } from "@/lib/translate";
 
 const LANG_ATTR = { en: "en", ctd: "ctd" } as const;
 
@@ -42,6 +42,7 @@ export default function ExperimentalTranslation({ query, direction }: { query: s
   const [system, setSystem] = useState<string | null>(null);
   const [answer, setAnswer] = useState<{ key: string; result?: Result; error?: string } | null>(null);
   const [pendingKey, setPendingKey] = useState<string | null>(null);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const nextRequest = useRef(0);
   const [copied, setCopied] = useState(false);
   const { isSaved, toggle } = useSavedTranslations();
@@ -78,16 +79,35 @@ export default function ExperimentalTranslation({ query, direction }: { query: s
 
   async function generate() {
     const request = ++nextRequest.current;
+    const parts = splitSentences(query);
+    const done: Result[] = [];
     setAnswer(null);
     setPendingKey(key);
+    setProgress(parts.length > 1 ? { done: 0, total: parts.length } : null);
     try {
-      const result = await translateExperimental(query, direction, system ?? undefined);
-      if (request === nextRequest.current) setAnswer({ key, result });
+      for (const part of parts) {
+        const result = await translateExperimental(part, direction, system ?? undefined);
+        if (request !== nextRequest.current) return;
+        done.push(result);
+        setProgress(parts.length > 1 ? { done: done.length, total: parts.length } : null);
+      }
+      const first = done[0];
+      setAnswer({ key, result: { ...first, translation: done.map((item) => item.translation).join(" ") } });
     } catch (reason: unknown) {
-      const message = reason instanceof ApiError ? reason.message : "Machine translation is not available right now.";
-      if (request === nextRequest.current) setAnswer({ key, error: message });
+      if (request !== nextRequest.current) return;
+      const timedOut = reason instanceof ApiError && reason.code === "request_timeout";
+      const base = timedOut
+        ? "The translation took too long."
+        : reason instanceof ApiError ? reason.message : "Machine translation is not available right now.";
+      const partial = done.length > 0 && parts.length > 1
+        ? ` ${done.length} of ${parts.length} sentences were translated; try again to retry, or translate fewer sentences at a time.`
+        : timedOut ? " Try a shorter text, or translate a sentence at a time." : "";
+      setAnswer({ key, error: base + partial });
     } finally {
-      if (request === nextRequest.current) setPendingKey(null);
+      if (request === nextRequest.current) {
+        setPendingKey(null);
+        setProgress(null);
+      }
     }
   }
 
@@ -149,7 +169,7 @@ export default function ExperimentalTranslation({ query, direction }: { query: s
             <span className="tr-chip tr-chip-unverified">Unreviewed</span>
             <span className="tr-side-label tr-exp-title">Machine translation · {shown.target.name}</span>
           </div>
-          {loading && <p className="tr-exp-loading" role="status">Translating…</p>}
+          {loading && <p className="tr-exp-loading" role="status">{progress ? `Translating sentence ${Math.min(progress.done + 1, progress.total)} of ${progress.total}…` : "Translating…"}</p>}
           {current?.error && <p className="tr-exp-error" role="alert">{current.error}</p>}
           {current?.result && (
             <>

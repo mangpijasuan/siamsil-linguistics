@@ -15,6 +15,7 @@ import {
   type Direction,
   isCurrentLookup,
   isLongText,
+  looksEnglish,
   languageOptions,
   languages,
   matchProvenance,
@@ -216,7 +217,13 @@ export default function TranslateClient({
               ))}
             </div>
           )}
-          {zomiInput && !pending && <SpellingSuggestions value={text} onChange={setText} />}
+          {zomiInput && !pending && looksEnglish(text) && (
+            <p className="tr-direction-hint" role="status">
+              This looks like English, but the direction is Zomi → English.{" "}
+              <button type="button" className="tr-link" onClick={() => setSelected("en-ctd")}>Switch to English → Zomi</button>
+            </p>
+          )}
+          {zomiInput && !pending && !looksEnglish(text) && <SpellingSuggestions value={text} onChange={setText} />}
           <div className="tr-input-bar">
             <span className="tr-count" aria-live="polite">{text.length}/{MAX_LENGTH} characters</span>
             {text && (
