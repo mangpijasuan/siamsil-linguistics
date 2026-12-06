@@ -13,6 +13,7 @@ const available = [
   { name: "Translate", detail: "Find stored translation pairs; unverified content is identified.", href: "/zomitranslate" },
   { name: "Bible", detail: "Read and search permitted Zomi Bible editions.", href: "/bible" },
   { name: "Library", detail: "Explore books and cultural resources.", href: "/library" },
+  { name: "Songs & Hymns", detail: "Free worship song reader; lyrics appear when an authorized catalog is connected.", href: "/songs" },
   { name: "Learn", detail: "Study phrases and learning materials.", href: "/learning" },
   { name: "SI", detail: "Siamsil Intelligence · Source-grounded language assistance.", href: "/chat" },
   { name: "Church Hub", detail: "A private, in-browser app for members, giving, attendance, events and discipleship classes. Records stay on your device.", href: "/church-manager/index.html" },

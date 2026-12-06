@@ -2,7 +2,7 @@ import Link from "next/link";
 import BrandWordmark from "@/components/BrandWordmark";
 
 const GROUPS = [
-  { title: "Literature", links: [["Dictionary", "/zomidictionary"], ["Translate", "/zomitranslate"], ["Bible", "/bible"], ["Library", "/library"], ["Learn", "/learning"], ["SI", "/chat"], ["Church Hub", "/church-manager/index.html"]] },
+  { title: "Literature", links: [["Dictionary", "/zomidictionary"], ["Translate", "/zomitranslate"], ["Bible", "/bible"], ["Library", "/library"], ["Songs & Hymns", "/songs"], ["Learn", "/learning"], ["SI", "/chat"], ["Church Hub", "/church-manager/index.html"]] },
   { title: "Publishing & resources", links: [["Bookstore", "/bookstore"], ["Publisher", "/publisher"], ["Resources", "/resources"], ["About the Zomi language", "/zomi-language"], ["Products", "/products"], ["Services", "/services"], ["About", "/about"], ["Help", "/help"]] },
   { title: "Account", links: [["Plans & pricing", "/pricing"], ["Sign in", "/signin"], ["Sign up", "/signup"], ["Workspace & appearance", "/workspace"]] },
 ] as const;

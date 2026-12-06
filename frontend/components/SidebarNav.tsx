@@ -13,6 +13,7 @@ import {
   IconCross,
   IconHome,
   IconLibrary,
+  IconMusic,
   IconSearch,
   IconTranslate,
   IconUser,
@@ -22,7 +23,7 @@ type NavTab = {
   href: string;
   Icon: typeof IconHome;
   /** The glyph cut from the design sheet (public/theme/nav-<glyph>.png). */
-  glyph: string;
+  glyph?: string;
   label: string;
   short: string;
   hint: string;
@@ -44,6 +45,7 @@ const NAV_GROUPS: Array<{ title: string; tabs: NavTab[] }> = [
     tabs: [
       { href: "/bible", Icon: IconCross, glyph: "bible", label: "Bible", short: "Bible", hint: "Laisiangtho" },
       { href: "/library", Icon: IconLibrary, glyph: "library", label: "Library", short: "Library", hint: "Books & archives" },
+      { href: "/songs", Icon: IconMusic, label: "Songs", short: "Songs", hint: "Songs & Hymns · Zomi worship song reader" },
     ],
   },
   {
@@ -88,7 +90,7 @@ function NavLink({ tab, pathname, onNavigate }: { tab: NavTab; pathname: string;
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
     >
-      <span className="side-panel-icon"><span className="st-nav-glyph" style={{ ["--glyph" as string]: `url(/theme/nav-${tab.glyph}.png)` }} aria-hidden="true" /></span>
+      <span className="side-panel-icon">{tab.glyph ? <span className="st-nav-glyph" style={{ ["--glyph" as string]: `url(/theme/nav-${tab.glyph}.png)` }} aria-hidden="true" /> : <tab.Icon size={26} />}</span>
       <span className="side-panel-copy">
         <span className="side-panel-label">{tab.label}</span>
         <span className="side-panel-hint">{tab.hint}</span>

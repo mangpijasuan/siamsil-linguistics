@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { IconArrow, IconBook, IconCross, IconLibrary, IconSearch } from "./Icons";
+import { IconArrow, IconBook, IconCross, IconLibrary, IconMusic, IconSearch } from "./Icons";
 
 type LibraryItem = {
   id: string;
@@ -59,7 +59,7 @@ const LIBRARY_ITEMS: LibraryItem[] = [
     id: "hymns",
     title: "Hymns & Songs Archive",
     zomiTitle: "La leh Phatna Late",
-    description: "Browse Zomi hymns and worship song lyrics.",
+    description: "Free Zomi hymns and worship song reader. Authorized lyrics appear when the catalog is connected.",
     category: "Culture",
     format: "Song reader",
     href: "/songs",
@@ -146,7 +146,7 @@ export default function LibraryClient() {
                 <>
                   <div className={`library-cover ${item.accent}`}>
                     <span className="library-cover-icon">
-                      {item.category === "Scripture" ? <IconCross size={27} /> : <IconBook size={27} />}
+                      {item.id === "hymns" ? <IconMusic size={27} /> : item.category === "Scripture" ? <IconCross size={27} /> : <IconBook size={27} />}
                     </span>
                     <span className="library-cover-category">{item.category}</span>
                     <span className="font-playfair library-cover-title">{item.zomiTitle}</span>
