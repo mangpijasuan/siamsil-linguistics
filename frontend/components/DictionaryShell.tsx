@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { Fragment, useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import type { DictionaryEntry, TranslateMatch } from "@/lib/api";
 import { getDictionaryEntry, suggestDictionaryWords, suggestZomiWords } from "@/lib/api";
@@ -13,6 +13,11 @@ const EXAMPLE_WORDS = ["water", "house", "mother", "eat", "love"];
 const completeEnglish = (prefix: string) =>
   suggestDictionaryWords(prefix).then((data) => data.results.map((item) => item.source_word));
 const completeZomi = (prefix: string) => suggestZomiWords(prefix).then((data) => data.words.map((item) => item.word));
+const REFERENCE_NOTES = [
+  { title: "Headword & meaning", text: "English and Zomi, with part of speech when available." },
+  { title: "Source & review status", text: "Verified and unreviewed entries are distinguished." },
+  { title: "Save for later", text: "Keep words on this device in Workspace." },
+];
 const LETTERS = ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"];
 
 function IconSearch() {
@@ -58,7 +63,6 @@ export default function DictionaryShell({ entries, query, activeLetter, directio
   const [detailOpen, setDetailOpen] = useState(false);
   const [exampleState, setExampleState] = useState<{ entryId: number; items: TranslateMatch[] } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const alphabetRef = useRef<HTMLElement>(null);
   const mobileAlphabetRef = useRef<HTMLElement>(null);
   const { isSaved, toggle } = useSavedWords();
   const recent = useRecentSearches("dictionary");
@@ -96,14 +100,6 @@ export default function DictionaryShell({ entries, query, activeLetter, directio
   }, [query]);
 
   useEffect(() => {
-    const rail = alphabetRef.current;
-    const active = rail?.querySelector<HTMLElement>('[aria-current="true"]');
-    if (rail && active && rail.clientHeight > 0) {
-      const position = active.getBoundingClientRect().top - rail.getBoundingClientRect().top + rail.scrollTop;
-      if (position < rail.scrollTop || position + active.offsetHeight > rail.scrollTop + rail.clientHeight) {
-        rail.scrollTop = Math.max(0, position - rail.clientHeight / 2 + active.offsetHeight / 2);
-      }
-    }
     const strip = mobileAlphabetRef.current;
     const current = strip?.querySelector<HTMLElement>('[aria-current="true"]');
     if (strip && current && strip.clientWidth > 0) {
@@ -119,6 +115,14 @@ export default function DictionaryShell({ entries, query, activeLetter, directio
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, []);
+
+  const letterCount = activeLetter !== "All" ? letters.find((item) => item.letter === activeLetter)?.count : undefined;
+  // What the reference card is about: the browsed letter or search, shown above the selected entry.
+  const browsing = query
+    ? `Results for \u201c${query}\u201d \u00b7 ${entries.length} ${entries.length === 1 ? "entry" : "entries"}`
+    : activeLetter !== "All"
+      ? `Letter ${activeLetter} \u00b7 ${letterCount ?? entries.length} ${(letterCount ?? entries.length) === 1 ? "entry" : "entries"}`
+      : null;
 
   function selectEntry(entry: DictionaryEntry) {
     setSelected(entry);
@@ -196,11 +200,17 @@ export default function DictionaryShell({ entries, query, activeLetter, directio
 
         {/* ── Word list ── */}
         <div className="dict-list-col" ref={listRef}>
-          {/* Alphabet strip (horizontal on mobile, hidden on desktop — replaced by A-Z rail) */}
-          <nav className="alpha-strip dict-alpha-strip-mobile" ref={mobileAlphabetRef} aria-label="English headword index">
-            {["All", ...LETTERS].map(l => hasLetter(l) ? (
-              <Link key={l} href={hrefFor({ letter: l })} aria-current={activeLetter === l ? "true" : undefined} className={`alpha-chip${activeLetter === l ? " active" : ""}`}>{l}</Link>
-            ) : <span key={l} className="alpha-chip dict-letter-unavailable" aria-disabled="true" title={`No English headwords for ${l}`}>{l}</span>)}
+          {/* All | A–Z index: one bar above the results. On a phone it scrolls sideways; from tablet width it wraps and
+              stays pinned, so every letter is reachable at any window height (the old vertical rail was clipped). */}
+          <nav className="alpha-strip dict-alpha-strip-mobile dict-alpha-bar" ref={mobileAlphabetRef} aria-label="English headword index">
+            {["All", ...LETTERS].map(l => (
+              <Fragment key={l}>
+                {hasLetter(l) ? (
+                  <Link href={hrefFor({ letter: l })} aria-current={activeLetter === l ? "true" : undefined} className={`alpha-chip${activeLetter === l ? " active" : ""}`} title={l === "All" ? "All English headwords" : `English headwords beginning with ${l}`}>{l}</Link>
+                ) : <span className="alpha-chip dict-letter-unavailable" aria-disabled="true" title={`No English headwords for ${l}`}>{l}</span>}
+                {l === "All" ? <span className="alpha-divider" aria-hidden="true" /> : null}
+              </Fragment>
+            ))}
           </nav>
 
           {error && (
@@ -291,21 +301,6 @@ export default function DictionaryShell({ entries, query, activeLetter, directio
           )}
         </div>
 
-        {/* ── A–Z index rail (desktop only) ── */}
-        <nav className="dict-az-rail" ref={alphabetRef} aria-label="English headword index">
-          {["All", ...LETTERS].map(l => {
-            return hasLetter(l) ? (
-              <Link
-                key={l}
-                href={hrefFor({ letter: l })}
-                className={`dict-az-letter${activeLetter === l ? " active" : ""}`}
-                title={l === "All" ? "All English headwords" : `English headwords beginning with ${l}`}
-                aria-current={activeLetter === l ? "true" : undefined}
-              >{l}</Link>
-            ) : <span key={l} className="dict-az-letter dim" aria-disabled="true" title={`No English headwords for ${l}`}>{l}</span>;
-          })}
-        </nav>
-
         {/* ── Detail panel (desktop sticky, mobile modal) ── */}
         <>
           {/* Mobile backdrop */}
@@ -325,6 +320,8 @@ export default function DictionaryShell({ entries, query, activeLetter, directio
                 >
                   <IconClose />
                 </button>
+
+                {browsing && <p className="dict-ref-context" aria-live="polite">{browsing}</p>}
 
                 {/* Word + POS row */}
                 <div className="dict-detail-top">
@@ -417,13 +414,25 @@ export default function DictionaryShell({ entries, query, activeLetter, directio
                   <Link href="/resources">About our sources →</Link>
                 </section>
                 <div className="dict-entry-actions"><Link href={`/zomitranslate?q=${encodeURIComponent(selected.english)}`}>Explore translation →</Link><Link href="/workspace">Saved words →</Link></div>
+                <details className="dict-ref-notes">
+                  <summary>Dictionary reference</summary>
+                  <ul>{REFERENCE_NOTES.map((note) => <li key={note.title}><strong>{note.title}</strong><span>{note.text}</span></li>)}</ul>
+                  <Link href="/resources">Learn about dictionary sources →</Link>
+                </details>
               </>
             ) : (
               <div className="dict-detail-empty">
                 <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="var(--gray2)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>
                 </svg>
-                <div className="dict-reference-guide"><p className="dict-entry-kicker">DICTIONARY REFERENCE</p><h2>Explore a full entry</h2><p>Select a result or browse the English headword index to read the meaning, usage and source information.</p><ul><li><strong>Headword & meaning</strong><span>English and Zomi, with part of speech when available.</span></li><li><strong>Source & review status</strong><span>Verified and unreviewed entries are distinguished.</span></li><li><strong>Save for later</strong><span>Keep words on this device in Workspace.</span></li></ul><Link href="/resources">Learn about dictionary sources →</Link></div>
+                <div className="dict-reference-guide">
+                  <p className="dict-entry-kicker">DICTIONARY REFERENCE</p>
+                  {browsing && <p className="dict-ref-context" aria-live="polite">{browsing}</p>}
+                  <h2>{browsing ? "Select an entry" : "Explore a full entry"}</h2>
+                  <p>{browsing ? "Choose a result to read its meaning and source, and to save it." : "Select a result or browse the English headword index to read the meaning, usage and source information."}</p>
+                  <ul>{REFERENCE_NOTES.map((note) => <li key={note.title}><strong>{note.title}</strong><span>{note.text}</span></li>)}</ul>
+                  <Link href="/resources">Learn about dictionary sources →</Link>
+                </div>
               </div>
             )}
           </aside>

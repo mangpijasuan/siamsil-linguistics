@@ -8,7 +8,9 @@ import {
   exportWorkspace,
   isEmpty,
   readWorkspace,
+  removeSavedTranslation,
   removeSavedWord,
+  savedTranslationId,
   type StorageLike,
 } from "./workspace.ts";
 
@@ -26,6 +28,7 @@ function memoryStorage(initial: Record<string, string> = {}): StorageLike & { da
 
 const filled = () => memoryStorage({
   "siamsil.saved-words": JSON.stringify([{ id: 1, english: "water", zomi: "ZOMI_WATER" }, { id: 2, english: "family", zomi: null }]),
+  "siamsil.saved-translations": JSON.stringify([{ id: "en-ctd:1", source: "PLACEHOLDER", target: "PLACEHOLDER", direction: "en-ctd", system: "m", version: "v", at: 1 }]),
   "siamsil.search-history": JSON.stringify([{ kind: "dictionary", query: "water", at: 2 }, { kind: "translate", query: "thank you", at: 1 }]),
   "siamsil.bible-recent": JSON.stringify([{ v: "tdb", version: "TDB", book: 43, bookName: "Johan", chapter: 3 }]),
   "siamsil.bible.saved": JSON.stringify({
@@ -97,4 +100,33 @@ test("remove one saved word, or the search history only", () => {
   const workspace = readWorkspace(storage);
   assert.equal(workspace.searches.length, 0);
   assert.equal(workspace.savedWords.length, 1);
+});
+
+test("saved machine translations are read, kept apart from saved words, and removable", () => {
+  const good = { id: "en-ctd:abc", source: "PLACEHOLDER source", target: "PLACEHOLDER target", direction: "en-ctd", system: "model-a", version: "v1", at: 5 };
+  const storage = memoryStorage({
+    "siamsil.saved-translations": JSON.stringify([good, { id: 7, source: "bad id" }, { id: "x", source: "s", target: "t", direction: "sideways" }, null]),
+  });
+  const workspace = readWorkspace(storage);
+  assert.deepEqual(workspace.savedTranslations, [good]);
+  assert.equal(workspace.savedWords.length, 0);
+  assert.equal(isEmpty(workspace), false);
+  assert.deepEqual(removeSavedTranslation(storage, "en-ctd:abc"), []);
+  assert.equal(isEmpty(readWorkspace(storage)), true);
+});
+
+test("saved translations are part of the person's data: cleared and exported with it", () => {
+  assert.ok((DATA_KEYS as readonly string[]).includes("siamsil.saved-translations"));
+  const storage = memoryStorage({ "siamsil.saved-translations": "[]", "siamsil.saved-words": "[]" });
+  assert.ok(clearWorkspace(storage).includes("siamsil.saved-translations"));
+  assert.equal(storage.getItem("siamsil.saved-translations"), null);
+});
+
+test("a saved translation has a stable identifier that changes with any part of it", () => {
+  const base = savedTranslationId("en-ctd", "m", "a", "b");
+  assert.equal(base, savedTranslationId("en-ctd", "m", "a", "b"));
+  for (const other of [savedTranslationId("ctd-en", "m", "a", "b"), savedTranslationId("en-ctd", "n", "a", "b"), savedTranslationId("en-ctd", "m", "c", "b"), savedTranslationId("en-ctd", "m", "a", "d")]) {
+    assert.notEqual(base, other);
+  }
+  assert.match(base, /^en-ctd:[0-9a-z]+$/);
 });

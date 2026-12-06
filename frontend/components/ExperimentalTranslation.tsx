@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useSavedTranslations } from "@/lib/localData";
+import { savedTranslationId } from "@/lib/workspace";
 import {
   ApiError,
   type ExperimentalTranslation as Result,
@@ -11,6 +13,21 @@ import {
 import { type Direction, languages } from "@/lib/translate";
 
 const LANG_ATTR = { en: "en", ctd: "ctd" } as const;
+
+function IconCopy() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+    </svg>
+  );
+}
+function IconBookmark({ filled }: { filled?: boolean }) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+    </svg>
+  );
+}
 
 function modelLabel(name: string): string {
   if (name.includes("bible")) return "Bible (experimental)";
@@ -26,6 +43,8 @@ export default function ExperimentalTranslation({ query, direction }: { query: s
   const [answer, setAnswer] = useState<{ key: string; result?: Result; error?: string } | null>(null);
   const [pendingKey, setPendingKey] = useState<string | null>(null);
   const nextRequest = useRef(0);
+  const [copied, setCopied] = useState(false);
+  const { isSaved, toggle } = useSavedTranslations();
   const shown = languages(direction);
   const key = `${direction}\n${query}\n${system ?? ""}`;
   const current = answer?.key === key ? answer : null;
@@ -70,6 +89,24 @@ export default function ExperimentalTranslation({ query, direction }: { query: s
     } finally {
       if (request === nextRequest.current) setPendingKey(null);
     }
+  }
+
+  function savedId(result: Result) {
+    return savedTranslationId(direction, result.system, query, result.translation);
+  }
+
+  async function copyResult(value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      /* clipboard may be blocked */
+    }
+  }
+
+  function saveResult(result: Result) {
+    toggle({ id: savedId(result), source: query, target: result.translation, direction, system: result.system, version: result.system_version, at: Date.now() });
   }
 
   return (
@@ -121,6 +158,20 @@ export default function ExperimentalTranslation({ query, direction }: { query: s
               <p className="tr-exp-model">
                 Model: {current.result.system} ({current.result.system_version})
               </p>
+              <div className="tr-exp-actions">
+                <button type="button" className="tr-action" onClick={() => copyResult(current.result!.translation)}>
+                  <IconCopy /> {copied ? "Copied" : "Copy"}
+                </button>
+                <button
+                  type="button"
+                  className={`tr-action tr-exp-save${isSaved(savedId(current.result)) ? " saved" : ""}`}
+                  aria-pressed={isSaved(savedId(current.result))}
+                  title="Saved on this device only, marked experimental and unreviewed"
+                  onClick={() => saveResult(current.result!)}
+                >
+                  <IconBookmark filled={isSaved(savedId(current.result))} /> {isSaved(savedId(current.result)) ? "Saved" : "Save"}
+                </button>
+              </div>
             </>
           )}
         </div>
