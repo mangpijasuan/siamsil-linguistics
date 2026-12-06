@@ -2,7 +2,7 @@ import "server-only";
 
 import { studioConfig } from "./config";
 import { sessionStore } from "./store";
-import { safeWriteError, type DecisionRequest } from "./writes";
+import { safeWriteError, type DecisionRequest, type EntryEditRequest, type SenseEditRequest } from "./writes";
 import type { StudioSession } from "./session";
 
 /**
@@ -20,7 +20,9 @@ export type OwnerCall =
   | { kind: "senses"; filters: Record<string, string>; limit?: number; cursor?: string }
   | { kind: "search"; q: string; filters: Record<string, string>; limit?: number; cursor?: string }
   | { kind: "sense" | "history" | "entry"; id: string }
-  | { kind: "decision"; id: string; body: DecisionRequest };
+  | { kind: "decision"; id: string; body: DecisionRequest }
+  | { kind: "sense_edit"; id: string; body: SenseEditRequest }
+  | { kind: "entry_edit"; id: string; body: EntryEditRequest };
 
 export type OwnerResult = { status: number; body: unknown; retryAfter?: string };
 
@@ -51,6 +53,14 @@ function target(call: OwnerCall): { method: "GET" | "POST"; path: string; body?:
     case "decision": {
       if (!ID.test(call.id) || call.id.startsWith("ZE-")) throw new RangeError("id");
       return { method: "POST", path: `${base}/senses/${call.id}/decision`, body: call.body };
+    }
+    case "sense_edit": {
+      if (!ID.test(call.id) || !call.id.startsWith("ZS-")) throw new RangeError("id");
+      return { method: "POST", path: `${base}/senses/${call.id}/edit`, body: call.body };
+    }
+    case "entry_edit": {
+      if (!ID.test(call.id) || !call.id.startsWith("ZE-")) throw new RangeError("id");
+      return { method: "POST", path: `${base}/entries/${call.id}/edit`, body: call.body };
     }
     case "sense": case "history": case "entry": {
       if (!ID.test(call.id)) throw new RangeError("id");
@@ -114,7 +124,7 @@ export async function callOwnerApi(session: StudioSession, call: OwnerCall): Pro
       return genericError(401);
     }
     if (!response.ok) {
-      if (call.kind === "decision") {
+      if (call.kind === "decision" || call.kind === "sense_edit" || call.kind === "entry_edit") {
         // Writes get the specific, bounded reasons (a conflict names the current version), never the raw upstream body.
         let parsed: unknown = null;
         try { parsed = await readCapped(response); } catch { /* generic below */ }

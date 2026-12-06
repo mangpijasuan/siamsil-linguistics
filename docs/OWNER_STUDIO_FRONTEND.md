@@ -96,4 +96,26 @@ The detail pane now has **Approve, Reject and Defer**, each behind one confirmat
 
 ## Not done
 
-Edit forms and the side-by-side diff (RC-5c), keyboard shortcuts and settings (RC-5d); rate limiting at the Studio layer and an independent security review (RC-6); real data (RC-7).
+Rate limiting at the Studio layer and an independent security review (RC-6); real data (RC-7).
+
+
+## Editing (RC-5c)
+
+- **Edit sense** (definition, Zomi explanation, usage tier, domain, equivalents and examples; Zomi is the `ctd` equivalents) and **Edit entry** (headword, part of speech, type). Routes: `POST /studio/api/senses/{id}/edit` and `POST /studio/api/entries/{id}/edit`, each with the same guards as a decision (same origin, `x-studio-request`, session, 64 KB / 16 KB body limit, exact shape, then the API). Unknown fields, status fields, merge or delete are refused before they leave the Studio server.
+- **Side-by-side diff:** a live table of *Stored* and *Your edit* per changed field, with removed words struck through and added words underlined (text decoration, not only colour). Only real differences (after trimming and NFC) are sent; an unchanged form cannot be saved.
+- **Saving a revision never approves.** The API writes a revision and returns the sense to review; any earlier approval becomes stale. Decisions are hidden while editing.
+- **Conflicts:** if the sense changed meanwhile (another tab, an earlier edit), the form keeps the draft, offers *Compare with the current version*, and the diff is then against the current content. Nothing is overwritten.
+- **Headword collisions (D10)** are refused by the API and shown with the other entry's id. Nothing is merged or deleted.
+- **Unsaved edits** are never dropped silently: switching sense, going back to the list, signing out and closing the tab ask first. A retry of an unchanged edit reuses its idempotency key, so it cannot be recorded twice.
+- **Verification (synthetic data, production build):** 17 browser checks (diff marking, unsaved prompt, axe 0 violations on the form, save notice, conflict + compare + resave, collision, entry save, no horizontal scroll at 390 px) and the 52 `studio-verify.mjs` checks pass; tsc, eslint, 107 unit tests and `next build` pass.
+
+
+## Keyboard shortcuts (RC-5d)
+
+- **Off by default** (WCAG 2.1.4). The **Shortcuts** button in the header (or `?` once on) opens a settings dialog: turn single-key shortcuts on, see every key, remap any of them (one visible character each, no duplicates, case-insensitive), restore defaults.
+- Default keys: `j`/`k` next/previous sense, `[`/`]` previous/next entry, `/` search, `a`/`r`/`d` approve/reject/defer, `e` edit, `h` history, `?` this list, `Esc` closes a dialog.
+- They **never fire** while typing in a field (input, textarea, select, contenteditable), with Ctrl/Cmd/Alt, during IME composition, on key repeat, or while any dialog is open. `a`/`r`/`d` do nothing while editing and for a decision the sense does not allow.
+- `a`/`r`/`d` **only open the same confirmation dialog** as the buttons (reject and defer still need a reason). There is no shortcut that saves, confirms, submits, publishes or decides, and none for bulk actions.
+- **Stored on this device:** only the on/off choice and the keys, under one `localStorage` key, and only when the key set is valid. No review text, search, draft or token is ever stored. Unreadable or invalid stored data falls back to the defaults (off).
+- Fixed along the way: a pending shortcut request is cleared once taken, so the confirmation can not reopen when the decision panel comes back after an edit.
+- **Verification (synthetic data, production build):** 29 browser checks (off by default, enable, duplicate-key error, Esc and focus return, j/k/[/]/`/`/h/e/?/r, no firing in fields or while editing, remap and reload, storage contents, axe 0 violations in the dialog, no horizontal scroll or dialog overflow at 390 px) and the 52 `studio-verify.mjs` checks pass; 111 unit tests, tsc, eslint and `next build` pass.
