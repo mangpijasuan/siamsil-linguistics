@@ -7,7 +7,7 @@ export default function BrandWordmark({ variant = "white" }: { variant?: "white"
   return (
     <span className={`brand-lockup literature-lockup literature-lockup-${variant}`}>
       <Image className="literature-emblem" src="/siamsil-s-emblem.svg" alt="" width={24} height={24} priority unoptimized />
-      <span className="literature-wordmark">Literature</span>
+      <span className="literature-wordmark">Siamsil Literature</span>
     </span>
   );
 }
