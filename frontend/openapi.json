@@ -1462,6 +1462,18 @@
             "title": "Direction",
             "type": "string"
           },
+          "system": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "System"
+          },
           "text": {
             "maxLength": 500,
             "minLength": 1,
@@ -1556,6 +1568,14 @@
               }
             ],
             "title": "System Version"
+          },
+          "systems": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ExperimentalTranslationSystem"
+            },
+            "title": "Systems",
+            "type": "array"
           }
         },
         "required": [
@@ -1563,6 +1583,25 @@
           "note"
         ],
         "title": "ExperimentalTranslationStatus",
+        "type": "object"
+      },
+      "ExperimentalTranslationSystem": {
+        "additionalProperties": true,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version"
+        ],
+        "title": "ExperimentalTranslationSystem",
         "type": "object"
       },
       "HTTPValidationError": {

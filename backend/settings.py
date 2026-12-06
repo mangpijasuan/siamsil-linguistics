@@ -59,7 +59,8 @@ class Settings(BaseSettings):
     translation_system: Literal["retrieval"] = "retrieval"
 
     # Opt-in experimental machine translation (docs/ROADMAP.md, Phase 2 decision of 2026-10-28):
-    # a folder made by ml_pipeline/scripts/export_mt_serving.py. Unset turns the mode off.
+    # a folder from export_mt_serving.py, or a parent directory of several such folders.
+    # Unset turns the mode off.
     experimental_mt_dir: Path | None = None
     # Development only: serve a model trained on sources not yet cleared for training.
     experimental_mt_allow_uncleared: bool = False

@@ -131,7 +131,7 @@ class EndpointTests(unittest.TestCase):
         experimental_mt._loaded.cache_clear()
 
     def test_unavailable_when_not_enabled(self) -> None:
-        unavailable = (None, experimental_mt.Status(False, "Experimental machine translation is not enabled."))
+        unavailable = ({}, experimental_mt.Status(False, "Experimental machine translation is not enabled."))
         with patch.object(experimental_mt, "_loaded", return_value=unavailable):
             status = self.client.get("/api/v1/translate/experimental").json()
             response = self.client.post("/api/v1/translate/experimental", json={"text": "hello"})
@@ -140,18 +140,67 @@ class EndpointTests(unittest.TestCase):
 
     def test_translation_is_labelled_experimental_with_its_model(self) -> None:
         model = translator()
-        loaded = (model, experimental_mt.Status(True, "ok", model.name, model.version))
+        info = experimental_mt.ModelInfo(model.name, model.version)
+        loaded = (
+            {model.name: model},
+            experimental_mt.Status(True, "ok", model.name, model.version, (info,)),
+        )
         with patch.object(experimental_mt, "_loaded", return_value=loaded):
             status = self.client.get("/api/v1/translate/experimental").json()
             body = self.client.post("/api/v1/translate/experimental",
                                     json={"text": "hello", "direction": "en-zom"}).json()
         self.assertEqual((status["available"], status["system"]), (True, "test-model"))
+        self.assertEqual(status["systems"], [{"name": "test-model", "version": "2026-10-28"}])
         self.assertEqual(body["translation"], "ZOMI_OUT")
         self.assertTrue(body["experimental"])
         self.assertEqual(body["label"], experimental_mt.LABEL)
         self.assertIn("not a verified translation", body["note"])
         self.assertEqual((body["system"], body["system_version"], body["direction"]),
                          ("test-model", "2026-10-28", "en-ctd"))
+
+    def test_requested_system_is_used_when_several_are_mounted(self) -> None:
+        bible = translator()
+        bible.name = "nllb-zomi-bible-v1"
+        bible.version = "bible"
+        everyday = translator()
+        everyday.name = "nllb-zomi-everyday-cleared-v1"
+        everyday.version = "everyday"
+        systems = (
+            experimental_mt.ModelInfo(bible.name, bible.version),
+            experimental_mt.ModelInfo(everyday.name, everyday.version),
+        )
+        loaded = (
+            {bible.name: bible, everyday.name: everyday},
+            experimental_mt.Status(True, "ok", bible.name, bible.version, systems),
+        )
+        with patch.object(experimental_mt, "_loaded", return_value=loaded):
+            body = self.client.post(
+                "/api/v1/translate/experimental",
+                json={"text": "hello", "system": "nllb-zomi-everyday-cleared-v1"},
+            ).json()
+            missing = self.client.post(
+                "/api/v1/translate/experimental",
+                json={"text": "hello", "system": "missing-model"},
+            )
+        self.assertEqual(body["system"], "nllb-zomi-everyday-cleared-v1")
+        self.assertEqual(missing.status_code, 404)
+
+    def test_parent_dir_discovers_child_serving_folders(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: __import__("shutil").rmtree(root, ignore_errors=True))
+        for name in ("alpha-serving", "beta-serving"):
+            child = root / name
+            child.mkdir()
+            (child / "serving.json").write_text(json.dumps({
+                "name": name.replace("-serving", ""),
+                "version": "1",
+                "cleared_for_serving": True,
+                "uncleared_sources": [],
+            }))
+        self.assertEqual(
+            [p.name for p in experimental_mt.discover_model_dirs(root)],
+            ["alpha-serving", "beta-serving"],
+        )
 
     def test_input_length_is_limited(self) -> None:
         response = self.client.post("/api/v1/translate/experimental", json={"text": "x" * 501})

@@ -12,23 +12,40 @@ import { type Direction, languages } from "@/lib/translate";
 
 const LANG_ATTR = { en: "en", ctd: "ctd" } as const;
 
+function modelLabel(name: string): string {
+  if (name.includes("bible")) return "Bible (experimental)";
+  if (name.includes("everyday")) return "Everyday (experimental)";
+  if (name === "OpenAI") return "Hosted (experimental)";
+  return name;
+}
+
 /** Opt-in machine translation, shown apart from Siamsil's stored translations and always labelled experimental. */
 export default function ExperimentalTranslation({ query, direction }: { query: string; direction: Direction }) {
   const [status, setStatus] = useState<ExperimentalTranslationStatus | null>(null);
+  const [system, setSystem] = useState<string | null>(null);
   const [answer, setAnswer] = useState<{ key: string; result?: Result; error?: string } | null>(null);
   const [pendingKey, setPendingKey] = useState<string | null>(null);
   const nextRequest = useRef(0);
   const shown = languages(direction);
-  const key = `${direction}\n${query}`;
+  const key = `${direction}\n${query}\n${system ?? ""}`;
   const current = answer?.key === key ? answer : null;
   const loading = pendingKey === key;
   const hosted = status?.system === "OpenAI";
+  const systems = status?.systems?.length ? status.systems : status?.system
+    ? [{ name: status.system, version: status.system_version ?? "" }]
+    : [];
 
   useEffect(() => {
     let cancelled = false;
     getExperimentalTranslationStatus()
       .then((value) => {
-        if (!cancelled) setStatus(value);
+        if (cancelled) return;
+        setStatus(value);
+        const names = value.systems?.map((item) => item.name) ?? [];
+        setSystem((current) => {
+          if (current && names.includes(current)) return current;
+          return value.system ?? names[0] ?? null;
+        });
       })
       .catch(() => {
         if (!cancelled) setStatus(null);
@@ -45,7 +62,7 @@ export default function ExperimentalTranslation({ query, direction }: { query: s
     setAnswer(null);
     setPendingKey(key);
     try {
-      const result = await translateExperimental(query, direction);
+      const result = await translateExperimental(query, direction, system ?? undefined);
       if (request === nextRequest.current) setAnswer({ key, result });
     } catch (reason: unknown) {
       const message = reason instanceof ApiError ? reason.message : "Machine translation is not available right now.";
@@ -58,6 +75,25 @@ export default function ExperimentalTranslation({ query, direction }: { query: s
   return (
     <section className="tr-exp" aria-label="Machine translation (experimental)">
       <div className="tr-exp-mode"><span className="tr-chip tr-chip-experimental">Experimental MT</span><span>Optional · generated, not verified</span></div>
+      {systems.length > 1 && (
+        <label className="tr-exp-model-pick">
+          <span className="tr-side-label">Experimental model</span>
+          <select
+            className="tr-exp-select"
+            value={system ?? ""}
+            onChange={(event) => {
+              setSystem(event.target.value);
+              setAnswer(null);
+            }}
+          >
+            {systems.map((item) => (
+              <option key={item.name} value={item.name}>
+                {modelLabel(item.name)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <button
         type="button"
         className="tr-exp-switch"
