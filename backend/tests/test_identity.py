@@ -11,7 +11,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 try:
@@ -29,6 +29,7 @@ from identity.dependencies import get_current_user, require_roles  # type: ignor
 from identity.repository import IdentityRepository, token_id_hash  # type: ignore  # noqa: E402
 from identity.schemas import AuthenticatedUser, OIDCClaims, RoleName  # type: ignore  # noqa: E402
 from identity.security import OIDCVerifier  # type: ignore  # noqa: E402
+from identity.service import IdentityDatabaseUnavailableError, IdentityService  # type: ignore  # noqa: E402
 from main import app  # type: ignore  # noqa: E402
 from models import AuditEvent, UserSession  # type: ignore  # noqa: E402
 from settings import Settings  # type: ignore  # noqa: E402
@@ -216,6 +217,74 @@ class IdentityRepositoryIntegrationTests(unittest.TestCase):
             ).all()
         )
         self.assertEqual(actions, {"identity.user_provisioned", "identity.role_granted"})
+
+
+class ConcurrentFirstSignInTests(unittest.TestCase):
+    """Several requests from a brand-new account arrive together: all succeed and one account exists."""
+
+    def setUp(self) -> None:
+        self.engine = get_database_engine()
+        if self.engine is None:
+            self.skipTest("application database is not configured")
+        self.subject = f"race-{uuid4()}"
+
+    def tearDown(self) -> None:
+        with self.engine.begin() as connection:
+            ids = [row[0] for row in connection.execute(
+                text("SELECT user_id FROM external_identities WHERE subject = :s"), {"s": self.subject})]
+            connection.execute(text("ALTER TABLE audit_events DISABLE TRIGGER audit_events_append_only"))
+            for user_id in ids:
+                connection.execute(text("DELETE FROM audit_events WHERE actor_user_id = :u"), {"u": user_id})
+                connection.execute(text("DELETE FROM user_sessions WHERE user_id = :u"), {"u": user_id})
+                connection.execute(text("DELETE FROM user_roles WHERE user_id = :u"), {"u": user_id})
+                connection.execute(text("DELETE FROM external_identities WHERE user_id = :u"), {"u": user_id})
+                connection.execute(text("DELETE FROM users WHERE id = :u"), {"u": user_id})
+            connection.execute(text("ALTER TABLE audit_events ENABLE TRIGGER audit_events_append_only"))
+
+    def claims(self, token: str | None) -> OIDCClaims:
+        return OIDCClaims(issuer="https://issuer.example", subject=self.subject, email=None, display_name="Race",
+                          locale="en", token_id=token, expires_at=datetime.now(timezone.utc) + timedelta(hours=1))
+
+    def test_simultaneous_first_requests_all_succeed(self) -> None:
+        import threading
+
+        service = IdentityService(Settings(_env_file=None))
+        workers = 6
+        start = threading.Barrier(workers)
+        outcomes: list[object] = []
+        lock = threading.Lock()
+        shared_token = f"tok-{uuid4()}"
+
+        def work(index: int) -> None:
+            start.wait()
+            try:
+                # Half share one token id (the same login's requests), half have none.
+                result = service.synchronize(self.claims(shared_token if index % 2 else None), request_id=f"r{index}")
+            except Exception as error:  # noqa: BLE001 - the test reports what happened
+                result = error
+            with lock:
+                outcomes.append(result)
+
+        threads = [threading.Thread(target=work, args=(i,)) for i in range(workers)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        self.assertTrue(all(isinstance(o, AuthenticatedUser) for o in outcomes), outcomes)
+        self.assertEqual(len({o.user_id for o in outcomes}), 1)
+        with self.engine.connect() as connection:
+            count = connection.execute(text("SELECT count(*) FROM external_identities WHERE subject = :s"), {"s": self.subject}).scalar()
+        self.assertEqual(count, 1)
+
+    def test_only_a_uniqueness_conflict_is_retried(self) -> None:
+        from unittest.mock import patch
+        from sqlalchemy.exc import OperationalError
+
+        service = IdentityService(Settings(_env_file=None))
+        with patch.object(IdentityRepository, "synchronize_identity", side_effect=OperationalError("x", {}, Exception("down"))) as call:
+            with self.assertRaises(IdentityDatabaseUnavailableError):
+                service.synchronize(self.claims(None), request_id="r")
+        self.assertEqual(call.call_count, 1)
 
 
 if __name__ == "__main__":

@@ -17,15 +17,34 @@ from models.dictionary_review import DictionaryReviewRecord
 MAX_LIMIT = 100
 RIGHTS_KEYS = ("status", "license", "redistribution", "display", "training", "clearance")
 RIGHTS_NOTICE = "A linguistic approval is not rights clearance. Rights are decided separately, per use."
-FILTER_FIELDS = ("status", "review_status", "usage_tier", "source_id", "entry_type", "part_of_speech", "domain")
+FILTER_FIELDS = ("status", "review_status", "usage_tier", "source_id", "entry_type", "part_of_speech", "domain",
+                 "approval_currency")
+CURRENCY_VALUES = ("none", "current", "stale", "unrecorded")
+CURRENCY_BATCH = 200
 
 
 def normalise_query(text: str) -> str:
     return " ".join(unicodedata.normalize("NFC", text).split())
 
 
-def _base(filters: dict[str, str], after: Optional[str]):
+def _approved_senses():
+    """Ids of senses whose latest approval record approves them. Only these can be current, stale or unrecorded."""
+    latest = (
+        select(DictionaryReviewRecord.sense_id.label("sense_id"), func.max(DictionaryReviewRecord.position).label("position"))
+        .where(DictionaryReviewRecord.stream == "reviews", DictionaryReviewRecord.kind == "approval")
+        .group_by(DictionaryReviewRecord.sense_id).subquery())
+    return (
+        select(DictionaryReviewRecord.sense_id)
+        .join(latest, (DictionaryReviewRecord.sense_id == latest.c.sense_id)
+              & (DictionaryReviewRecord.position == latest.c.position))
+        .where(DictionaryReviewRecord.stream == "reviews", DictionaryReviewRecord.kind == "approval",
+               DictionaryReviewRecord.record["decision"].astext == "approve"))
+
+
+def _base(filters: dict[str, str], after: Optional[str], restrict=None):
     stmt = select(DictionarySense.id).join(DictionaryEntry, DictionaryEntry.id == DictionarySense.entry_id)
+    if restrict is not None:
+        stmt = stmt.where(restrict)
     columns = {
         "status": DictionarySense.status, "review_status": DictionarySense.review_status,
         "usage_tier": DictionarySense.usage_tier, "source_id": DictionarySense.source_id,
@@ -39,7 +58,7 @@ def _base(filters: dict[str, str], after: Optional[str]):
     return stmt
 
 
-def _matching_ids(filters: dict[str, str], query: Optional[str], after: Optional[str], count: int):
+def _matching_ids(filters: dict[str, str], query: Optional[str], after: Optional[str], count: int, restrict=None):
     """The next `count` sense ids in id order that pass the filters and contain the query text.
 
     A text query is one indexable lookup per field, each already ordered and limited, then combined. A single OR across
@@ -47,13 +66,13 @@ def _matching_ids(filters: dict[str, str], query: Optional[str], after: Optional
     slow for a very common string (1.9 s); limiting each branch fixes both, because the first `count` ids of the union
     are always among the first `count` of one of its branches."""
     if not query:
-        return _base(filters, after).order_by(DictionarySense.id).limit(count)
+        return _base(filters, after, restrict).order_by(DictionarySense.id).limit(count)
     like = lambda column: column.icontains(query, autoescape=True)  # noqa: E731
     branches = [
-        _base(filters, after).where(like(DictionaryEntry.headword)),
-        _base(filters, after).where(like(DictionarySense.definition_en)),
-        _base(filters, after).where(like(DictionarySense.explanation_ctd)),
-        _base(filters, after).join(DictionaryEquivalent, DictionaryEquivalent.sense_id == DictionarySense.id)
+        _base(filters, after, restrict).where(like(DictionaryEntry.headword)),
+        _base(filters, after, restrict).where(like(DictionarySense.definition_en)),
+        _base(filters, after, restrict).where(like(DictionarySense.explanation_ctd)),
+        _base(filters, after, restrict).join(DictionaryEquivalent, DictionaryEquivalent.sense_id == DictionarySense.id)
         .where(like(DictionaryEquivalent.text)),
     ]
     limited = [branch.order_by(DictionarySense.id).limit(count).subquery().select() for branch in branches]
@@ -78,9 +97,42 @@ class OwnerQueries:
 
     def page(self, filters: dict[str, str], query: Optional[str], after: Optional[str], limit: int) -> tuple[list[dict[str, Any]], bool]:
         limit = max(1, min(limit, MAX_LIMIT))
-        ids = list(self.session.scalars(_matching_ids(filters, query, after, limit + 1)))
-        more = len(ids) > limit
-        return self.rows(ids[:limit]), more
+        filters = dict(filters)
+        currency = filters.pop("approval_currency", None)
+        if currency is None:
+            ids = list(self.session.scalars(_matching_ids(filters, query, after, limit + 1)))
+            more = len(ids) > limit
+            return self.rows(ids[:limit]), more
+        if currency not in CURRENCY_VALUES:
+            raise ValueError("unknown approval currency")
+        if currency == "none":
+            # Not approved by the latest decision: plain SQL, since no content comparison is needed.
+            ids = list(self.session.scalars(_matching_ids(
+                filters, query, after, limit + 1, restrict=~DictionarySense.id.in_(_approved_senses()))))
+            more = len(ids) > limit
+            return self.rows(ids[:limit]), more
+        return self._page_by_currency(currency, filters, query, after, limit)
+
+    def _page_by_currency(self, wanted: str, filters: dict[str, str], query: Optional[str], after: Optional[str],
+                          limit: int) -> tuple[list[dict[str, Any]], bool]:
+        """Current, stale or unrecorded approvals. Currency compares an approval with the sense as stored now, which only
+        the application can compute, so the senses that have an approval (the owner's decisions, not the dictionary) are
+        read in id order in small batches and kept when they match, until a page and one more are found."""
+        approved = _approved_senses()
+        kept: list[dict[str, Any]] = []
+        cursor_id = after
+        exhausted = False
+        while len(kept) <= limit and not exhausted:
+            ids = list(self.session.scalars(_matching_ids(
+                filters, query, cursor_id, CURRENCY_BATCH, restrict=DictionarySense.id.in_(approved))))
+            if len(ids) < CURRENCY_BATCH:
+                exhausted = True
+            if not ids:
+                break
+            cursor_id = ids[-1]
+            kept.extend(row for row in self.rows(ids) if row["approval_currency"] == wanted)
+        more = len(kept) > limit
+        return kept[:limit], more
 
     def rows(self, ids: list[str]) -> list[dict[str, Any]]:
         if not ids:
