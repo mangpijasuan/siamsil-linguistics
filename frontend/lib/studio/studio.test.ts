@@ -338,3 +338,52 @@ test("an entry edit takes only headword, part of speech and type, and never a me
     { ...entry, expected_row_version: 0 }, { ...entry, extra: true }];
   for (const value of bad) assert.equal(parseEntryEdit(value), null, JSON.stringify(value)?.slice(0, 70));
 });
+
+import { actionFor, DEFAULT_SETTINGS, mapProblems, parseSettings, DEFAULT_KEYS, SHORTCUT_ACTIONS, type KeyEventLike } from "../../components/studio/shortcuts.ts";
+
+const press = (key: string, over: Partial<KeyEventLike> = {}): KeyEventLike => ({
+  key, ctrlKey: false, metaKey: false, altKey: false, isComposing: false, repeat: false, targetTag: "BODY", targetEditable: false, dialogOpen: false, ...over,
+});
+const on = { ...DEFAULT_SETTINGS, enabled: true };
+
+test("shortcuts are off by default and only fire outside fields, dialogs and modifier chords", () => {
+  assert.equal(DEFAULT_SETTINGS.enabled, false);
+  assert.equal(actionFor(press("j"), DEFAULT_SETTINGS), null);
+  assert.equal(actionFor(press("j"), on), "next");
+  assert.equal(actionFor(press("J"), on), "next");
+  assert.equal(actionFor(press("?"), on), "help");
+  for (const tag of ["INPUT", "TEXTAREA", "SELECT"]) assert.equal(actionFor(press("a", { targetTag: tag }), on), null, tag);
+  assert.equal(actionFor(press("a", { targetEditable: true }), on), null);
+  assert.equal(actionFor(press("a", { dialogOpen: true }), on), null);
+  for (const chord of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }, { isComposing: true }, { repeat: true }]) assert.equal(actionFor(press("a", chord), on), null);
+  assert.equal(actionFor(press("x"), on), null);
+  assert.equal(actionFor(press("Escape"), on), null);
+});
+
+test("every deciding key opens a confirmation: there is no shortcut that decides or publishes", () => {
+  const ids = SHORTCUT_ACTIONS.map((a) => a.id) as string[];
+  for (const forbidden of ["publish", "release", "save", "confirm", "submit", "approveAll"]) assert.ok(!ids.includes(forbidden), forbidden);
+  assert.ok(SHORTCUT_ACTIONS.filter((a) => ["approve", "reject", "defer"].includes(a.id)).every((a) => /confirmation/.test(a.label)));
+});
+
+test("remapped keys must be one visible character and different from each other", () => {
+  assert.deepEqual(mapProblems(DEFAULT_KEYS), {});
+  assert.ok(mapProblems({ ...DEFAULT_KEYS, next: "k" }).previous); // the later clash is the one named
+  assert.ok(mapProblems({ ...DEFAULT_KEYS, next: "K" }).previous); // case does not make a key different
+  assert.ok(mapProblems({ ...DEFAULT_KEYS, next: " " }).next);
+  assert.ok(mapProblems({ ...DEFAULT_KEYS, next: "" }).next);
+  assert.ok(mapProblems({ ...DEFAULT_KEYS, next: "ab" }).next);
+  assert.equal(actionFor(press("n"), { enabled: true, keys: { ...DEFAULT_KEYS, next: "n" } }), "next");
+  assert.equal(actionFor(press("j"), { enabled: true, keys: { ...DEFAULT_KEYS, next: "n" } }), null);
+});
+
+test("stored preferences are read safely: junk means defaults and off, and only on/off and keys are kept", () => {
+  assert.deepEqual(parseSettings(null), DEFAULT_SETTINGS);
+  assert.deepEqual(parseSettings("not json"), DEFAULT_SETTINGS);
+  assert.equal(parseSettings(JSON.stringify({ enabled: "yes" })).enabled, false);
+  assert.equal(parseSettings(JSON.stringify({ enabled: true })).enabled, true);
+  assert.equal(parseSettings(JSON.stringify({ enabled: true, keys: { next: "n", approve: "<script>" } })).keys.approve, "a");
+  assert.equal(parseSettings(JSON.stringify({ enabled: true, keys: { next: "n" } })).keys.next, "n");
+  assert.deepEqual(parseSettings(JSON.stringify({ enabled: true, keys: { next: "k" } })).keys, DEFAULT_KEYS); // a clash falls back to the defaults
+  assert.deepEqual(Object.keys(parseSettings(JSON.stringify({ enabled: true, draft: "SECRET", keys: {} }))).sort(), ["enabled", "keys"]);
+});

@@ -19,12 +19,14 @@ type Props = {
   onConflict: () => void;
   /** Request to open a dialog from outside (keyboard shortcuts, RC-5d). */
   requested?: { action: DecisionAction; token: number } | null;
+  /** The request was taken, so it cannot fire again when this panel is shown again later. */
+  onRequestHandled?: () => void;
 };
 
 const CONFLICT_CODES = new Set(["version_conflict", "content_conflict"]);
 
 /** Approve, reject and defer, each behind one confirmation dialog. Never submits without it, never in bulk. */
-export default function DecisionPanel({ sense, submit, onDecided, onConflict, requested }: Props) {
+export default function DecisionPanel({ sense, submit, onDecided, onConflict, requested, onRequestHandled }: Props) {
   const [action, setAction] = useState<DecisionAction | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -48,7 +50,7 @@ export default function DecisionPanel({ sense, submit, onDecided, onConflict, re
   useEffect(() => {
     if (requested && requested.token !== lastToken.current) {
       lastToken.current = requested.token;
-      const frame = requestAnimationFrame(() => open(requested.action));
+      const frame = requestAnimationFrame(() => { open(requested.action); onRequestHandled?.(); });
       return () => cancelAnimationFrame(frame);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import BrandWordmark from "@/components/BrandWordmark";
 import DecisionPanel, { type SubmitResult } from "./DecisionPanel";
 import EditPanel, { type EditResult } from "./EditPanel";
+import ShortcutDialog from "./ShortcutSettings";
+import { actionFor, DEFAULT_SETTINGS, mapProblems, parseSettings, STORAGE_KEY, type ShortcutId, type ShortcutSettings } from "./shortcuts";
 import EntryEditPanel, { type EntryEditResult, type EntryInfo } from "./EntryEditPanel";
 import type { EntryChanges, SenseChanges } from "@/lib/studio/writes";
 import { ACTION_LABEL, type DecisionAction } from "./transitions";
@@ -68,6 +70,13 @@ export default function StudioWorkspace() {
   const [editing, setEditing] = useState<"sense" | "entry" | null>(null);
   const [entryInfo, setEntryInfo] = useState<EntryInfo | null>(null);
   const [dirty, setDirty] = useState(false);
+  const [shortcuts, setShortcuts] = useState<ShortcutSettings>(() => {
+    if (typeof window === "undefined") return DEFAULT_SETTINGS;
+    try { return parseSettings(window.localStorage.getItem(STORAGE_KEY)); } catch { return DEFAULT_SETTINGS; }
+  });
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [requested, setRequested] = useState<{ action: DecisionAction; token: number } | null>(null);
+  const shortcutButton = useRef<HTMLButtonElement>(null);
   const listRequest = useRef(0);
   const detailRequest = useRef(0);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -89,6 +98,18 @@ export default function StudioWorkspace() {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
+
+  function changeShortcuts(next: ShortcutSettings) {
+    setShortcuts(next);
+    // Only the on/off choice and the keys are stored on this device, and only a valid set; never any review text.
+    if (Object.keys(mapProblems(next.keys)).length === 0) {
+      try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ enabled: next.enabled, keys: next.keys })); } catch { /* storage may be blocked */ }
+    }
+  }
+  function closeShortcuts() {
+    setShortcutsOpen(false);
+    requestAnimationFrame(() => shortcutButton.current?.focus());
+  }
 
   const load = useCallback(async (reset: boolean, cursor: string | null) => {
     const id = ++listRequest.current;
@@ -124,6 +145,47 @@ export default function StudioWorkspace() {
     });
     return () => { live = false; };
   }, [endSession]);
+
+  const keyboard = useRef<(action: ShortcutId) => void>(() => {});
+  useEffect(() => {
+    keyboard.current = (action) => {
+      const index = items.findIndex((row) => row.id === selected);
+      const pick = (row: SenseRow | undefined) => { if (row) void open(row.id); };
+      switch (action) {
+        case "next": return pick(items[index + 1] ?? (index < 0 ? items[0] : undefined));
+        case "previous": return pick(index > 0 ? items[index - 1] : undefined);
+        case "search": return searchRef.current?.focus();
+        case "approve": case "reject": case "defer":
+          if (detail && !editing) setRequested({ action, token: Date.now() });
+          return;
+        case "edit": if (detail && !editing && detail.status !== "published") setEditing("sense"); return;
+        case "history": { const heading = document.getElementById("studio-history"); heading?.scrollIntoView({ block: "start" }); heading?.focus(); return; }
+        case "nextEntry": return pick(items.slice(Math.max(index, 0)).find((row) => index < 0 || row.entry_id !== items[index].entry_id));
+        case "previousEntry": {
+          if (index < 0) return;
+          const earlier = items.slice(0, index).reverse().find((row) => row.entry_id !== items[index].entry_id);
+          return pick(earlier ? items.find((row) => row.entry_id === earlier.entry_id) : undefined);
+        }
+        case "help": return setShortcutsOpen(true);
+      }
+    };
+  });
+  const shortcutsActive = shortcuts.enabled && Object.keys(mapProblems(shortcuts.keys)).length === 0 && !ended;
+  useEffect(() => {
+    if (!shortcutsActive) return;
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const action = actionFor({
+        key: event.key, ctrlKey: event.ctrlKey, metaKey: event.metaKey, altKey: event.altKey, isComposing: event.isComposing, repeat: event.repeat,
+        targetTag: target?.tagName ?? "", targetEditable: !!target?.isContentEditable, dialogOpen: !!document.querySelector("dialog[open]"),
+      }, shortcuts);
+      if (!action) return;
+      event.preventDefault();
+      keyboard.current(action);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [shortcutsActive, shortcuts]);
 
   // A page restored from the back-forward cache after sign-out must not show private data.
   useEffect(() => {
@@ -294,6 +356,7 @@ export default function StudioWorkspace() {
       <header className="studio-header">
         <BrandWordmark />
         <span className="studio-title">Owner review<span className="studio-private"> (private)</span></span>
+        <button type="button" ref={shortcutButton} className="studio-button studio-shortcut-button" aria-haspopup="dialog" onClick={() => setShortcutsOpen(true)}>Shortcuts</button>
         <button type="button" className="studio-button studio-signout" onClick={signOut}>Sign out</button>
       </header>
       {signOutError ? <p role="alert" className="studio-error studio-signout-error">{signOutError}</p> : null}
@@ -376,10 +439,11 @@ export default function StudioWorkspace() {
               : editing === "entry" && entryInfo
                 ? <EntryEditPanel key={entryInfo.id} entry={entryInfo} save={saveEntry} onSaved={(n) => void onEntrySaved(n)} onDirty={setDirty} onCancel={() => { if (confirmLeave()) stopEditing(); }} />
                 : null}
-            decisions={<DecisionPanel sense={detail} submit={submitDecision} onDecided={onDecided} onConflict={showCurrent} />} /> : null}
+            decisions={<DecisionPanel sense={detail} submit={submitDecision} onDecided={onDecided} onConflict={showCurrent} requested={requested} onRequestHandled={() => setRequested(null)} />} /> : null}
         </section>
        </div>
       </div>
+      <ShortcutDialog open={shortcutsOpen} settings={shortcuts} onChange={changeShortcuts} onClose={closeShortcuts} />
     </div>
   );
 }
@@ -414,7 +478,7 @@ function Detail({ detail, history, historyError, decisions, editing, editor, onE
       <section><h3>Rights</h3>
         <p className="studio-meta">{Object.entries(detail.rights).map(([k, v]) => `${k}: ${v}`).join(" · ") || "No rights status recorded."}</p>
         <p className="studio-note">{detail.rights_notice}</p></section>
-      <section><h3>History</h3>
+      <section><h3 id="studio-history" tabIndex={-1}>History</h3>
         {historyError ? <p role="alert" className="studio-error">The history could not be loaded. {historyError.message}</p> : history === null ? <p>Loading…</p> : history.length === 0 ? <p className="studio-empty">No decisions or revisions yet.</p> : (
           <ol className="studio-history">{history.map((h, i) => <li key={i}><span className="studio-meta">{h.at ? new Date(h.at).toLocaleString() : "imported"}</span> {h.kind === "audit" && typeof h.detail.action === "string" ? h.detail.action.replace(/^dictionary\./, "").replace(/_/g, " ") : h.kind}{typeof h.detail.decision === "string" ? ` · ${h.detail.decision}` : ""}{typeof h.detail.actor_code === "string" ? ` · ${h.detail.actor_code}` : ""}</li>)}</ol>)}
       </section>
