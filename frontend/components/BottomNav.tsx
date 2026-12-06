@@ -11,7 +11,7 @@ const TABS = [
   { href: "/bible", Icon: IconCross, label: "Bible" },
 ];
 
-const MORE_PAGES = ["/church-manager", "/library", "/learning", "/chat", "/workspace", "/profile"];
+const MORE_PAGES = ["/church-manager", "/library", "/songs", "/learning", "/chat", "/workspace", "/profile"];
 
 function MoreIcon() {
   return (

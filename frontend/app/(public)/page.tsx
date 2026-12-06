@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { IconAI, IconAcademic, IconArrow, IconBook, IconCross, IconChurch, IconInfo, IconLibrary, IconResources, IconSearch, IconTranslate } from "@/components/Icons";
+import { IconAI, IconAcademic, IconArrow, IconBook, IconCross, IconChurch, IconInfo, IconLibrary, IconMusic, IconResources, IconSearch, IconTranslate } from "@/components/Icons";
 import HomeFooter from "@/components/HomeFooter";
 import PublishingPreview from "@/components/PublishingPreview";
 import LiteraturePlans from "@/components/LiteraturePlans";
@@ -15,6 +15,7 @@ const FEATURES = [
   { href: "/chat", title: "SI", subtitle: "Siamsil Intelligence · Source-grounded assistance", Icon: IconAI },
   { href: "/bible", title: "Bible", subtitle: "Read, search and study", Icon: IconCross },
   { href: "/library", title: "Library", subtitle: "Explore books and cultural resources", Icon: IconLibrary },
+  { href: "/songs", title: "Songs & Hymns", subtitle: "Free Zomi worship song reader · catalog subject to availability", Icon: IconMusic },
   { href: "/learning", title: "Learn", subtitle: "Lessons and reviewed phrases", Icon: IconAcademic },
   { href: "/church-manager/index.html", title: "Church Hub", subtitle: "Private, in-browser tools for churches", Icon: IconChurch, plain: true },
 ];
@@ -36,6 +37,7 @@ const SUGGESTIONS = ["water", "family", "thank you", "school", "love", "God"];
 const FREE_TOOLS = [
   "Dictionary lookup in English and Zomi",
   "The Zomi Bible versions Siamsil may show",
+  "Authorized hymns and worship songs when the catalog is available",
   "Translations Siamsil already holds, with their source",
   "Everyday phrases reviewed by Zomi teachers",
   "Siamsil Intelligence answers that show where they come from",
