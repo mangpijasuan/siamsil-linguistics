@@ -14,6 +14,7 @@ import {
   IconHome,
   IconLibrary,
   IconMusic,
+  IconResources,
   IconSearch,
   IconTranslate,
   IconUser,
@@ -35,30 +36,32 @@ type NavTab = {
 
 const NAV_GROUPS: Array<{ title: string; tabs: NavTab[] }> = [
   {
-    title: "Overview",
+    title: "",
     tabs: [{ href: "/", Icon: IconHome, glyph: "home", label: "Home", short: "Home", hint: "Your Zomi library" }],
   },
   {
-    title: "Language & Texts",
+    title: "Language Tools",
     tabs: [
       { href: "/zomidictionary", Icon: IconBook, glyph: "dictionary", label: "Dictionary", short: "Dictionary", hint: "Zomi–English" },
       { href: "/zomitranslate", Icon: IconTranslate, glyph: "translate", label: "Translate", short: "Translate", hint: "Retrieve known pairs" },
-      { href: "/bible", Icon: IconCross, glyph: "bible", label: "Bible", short: "Bible", hint: "Laisiangtho" },
+      { href: "/chat", Icon: IconAI, glyph: "ai", label: "SI Chat", short: "SI", hint: "Siamsil Intelligence — retrieval assistant" },
     ],
   },
   {
-    title: "Library & Study",
+    title: "Scripture & Worship",
+    tabs: [
+      { href: "/bible", Icon: IconCross, glyph: "bible", label: "Bible", short: "Bible", hint: "Laisiangtho" },
+      { href: "/church-manager/index.html", Icon: IconHome, glyph: "church", label: "Church Hub", short: "Church", hint: "People, giving & learning", plain: true },
+      { href: "/songs", Icon: IconMusic, label: "Songs", short: "Songs", hint: "Songs & Hymns · Zomi worship song reader" },
+    ],
+  },
+  {
+    title: "Library & Publishing",
     tabs: [
       { href: "/library", Icon: IconLibrary, glyph: "library", label: "Library", short: "Library", hint: "Books & archives" },
-      { href: "/songs", Icon: IconMusic, label: "Songs", short: "Songs", hint: "Songs & Hymns · Zomi worship song reader" },
       { href: "/learning", Icon: IconAcademic, glyph: "learn", label: "Learn", short: "Learn", hint: "Grammar & phrases" },
-    ],
-  },
-  {
-    title: "Community & Tools",
-    tabs: [
-      { href: "/chat", Icon: IconAI, glyph: "ai", label: "SI", short: "SI", hint: "Siamsil Intelligence — retrieval assistant" },
-      { href: "/church-manager/index.html", Icon: IconHome, glyph: "church", label: "Church", short: "Church", hint: "People, giving & learning", plain: true },
+      { href: "/bookstore", Icon: IconBook, label: "Bookstore", short: "Books", hint: "In development" },
+      { href: "/publisher", Icon: IconResources, label: "Publisher", short: "Publisher", hint: "In development" },
     ],
   },
 ];
@@ -108,8 +111,8 @@ function Navigation({ pathname, onNavigate }: { pathname: string; onNavigate?: (
   return (
     <nav className="side-panel-nav" aria-label="Primary navigation">
       {NAV_GROUPS.map((group) => (
-        <div key={group.title} className="side-panel-group" role="group" aria-label={group.title}>
-          <div className="side-panel-group-title" aria-hidden="true">{group.title}</div>
+        <div key={group.title || "home"} className="side-panel-group" role="group" aria-label={group.title || "Home"}>
+          {group.title ? <div className="side-panel-group-title" aria-hidden="true">{group.title}</div> : null}
           {group.tabs.map((tab) => (
             <NavLink key={tab.href} tab={tab} pathname={pathname} onNavigate={onNavigate} />
           ))}

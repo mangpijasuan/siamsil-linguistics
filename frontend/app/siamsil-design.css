@@ -307,7 +307,15 @@ body .desktop-sidebar.collapsed .side-panel-nav .side-panel-badge,
 body .desktop-sidebar.collapsed .side-panel-nav .side-panel-account-actions { display: none; }
 body .desktop-sidebar.collapsed .side-panel-nav .side-panel-group, body .desktop-sidebar.collapsed .side-panel-nav .side-panel-account { padding-top: 6px; }
 body .desktop-sidebar.collapsed .side-panel-nav .side-panel-group:first-child { padding-top: 2px; }
-@media (max-height: 640px) and (min-width: 1024px) {
-  body .desktop-sidebar:not(.collapsed) .side-panel-nav .side-panel-account .side-panel-group-title { display: none; }
+/* Short windows: tighter rows so every group and the account block stay in view; the rail scrolls if it still cannot fit. */
+body .desktop-sidebar:not(.collapsed) .side-panel-nav { overflow-y: auto; min-height: 0; }
+@media (max-height: 800px) and (min-width: 1024px) {
+  body .desktop-sidebar:not(.collapsed) .side-panel-nav .side-panel-item { min-height: 34px; }
   body .desktop-sidebar:not(.collapsed) .side-panel-nav .side-panel-group { padding-block: 5px 3px; }
+  body .desktop-sidebar:not(.collapsed) .side-panel-nav .side-panel-group-title { padding-block: 0 2px; }
+  body .desktop-sidebar:not(.collapsed) .side-panel-nav .side-panel-account { padding-top: 6px; }
+  body .desktop-sidebar:not(.collapsed) .side-panel-account-actions a { min-height: 32px; }
+}
+@media (max-height: 680px) and (min-width: 1024px) {
+  body .desktop-sidebar:not(.collapsed) .side-panel-nav .side-panel-account .side-panel-group-title { display: none; }
 }
