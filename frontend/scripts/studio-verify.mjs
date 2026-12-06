@@ -90,6 +90,40 @@ check("callback with the wrong state is refused", r.status === 403);
 r = await fetch(`${BASE}/studio/callback?code=abc&state=${auth.searchParams.get("state")}`, { redirect: "manual", headers: { cookie: flowCookie.split(";")[0] } });
 check("the flow is single use (state was consumed by the failed attempt)", r.status === 403);
 
+// 8 two tabs signing in at once: each callback finds its own flow
+{
+  const cookies = {};
+  const take = (r) => { for (const c of r.headers.getSetCookie()) { const [kv] = c.split(";"); const [k, ...v] = kv.split("="); cookies[k] = v.join("="); } };
+  const header = () => Object.entries(cookies).filter(([, v]) => v).map(([k, v]) => `${k}=${v}`).join("; ");
+  const start = async () => { const r = await fetch(`${BASE}/studio/login`, { redirect: "manual", headers: { cookie: header() } }); take(r); return r.headers.get("location"); };
+  const authorize = async (url) => { const r = await fetch(url, { redirect: "manual" }); return new URL(r.headers.get("location")); };
+  const tabA = await start(); const tabB = await start();
+  check("a second login adds its flow beside the first", (cookies["__Host-siamsil-studio-flow"] ?? "").split(".").length === 2);
+  const backA = await authorize(tabA); const backB = await authorize(tabB);
+  const finish = async (back) => { const r = await fetch(`${BASE}${back.pathname}${back.search}`, { redirect: "manual", headers: { cookie: header() } }); take(r); return r; };
+  const rB = await finish(backB); check("the later tab can finish sign-in first", rB.status === 302 && !!cookies["__Host-siamsil-studio"]);
+  const sessionB = cookies["__Host-siamsil-studio"]; delete cookies["__Host-siamsil-studio"];
+  const rA = await finish(backA); check("the earlier tab can still finish afterwards", rA.status === 302 && !!cookies["__Host-siamsil-studio"]);
+  const rReplay = await finish(backA); check("a finished flow cannot be replayed", rReplay.status === 403);
+  for (const s of [sessionB, cookies["__Host-siamsil-studio"]]) await fetch(`${BASE}/studio/logout`, { method: "POST", headers: { cookie: `__Host-siamsil-studio=${s}`, "x-studio-request": "1", origin: BASE } });
+}
+// 9 many login starts do not pile up server memory: the server stays responsive and keeps answering
+{
+  let ok = 0;
+  for (let i = 0; i < 60; i++) { const r = await fetch(`${BASE}/studio/login`, { redirect: "manual" }); if (r.status === 302) ok += 1; }
+  check("repeated login starts keep working (flows are capped server-side)", ok === 60);
+}
+// 10 an oversized search body with no usable Content-Length is refused after authentication, without being buffered
+{
+  const { jar } = await signIn(); const h = { cookie: cookieHeader(jar) };
+  const big = new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('{"q":"' + "x".repeat(50_000) + '"}')); c.close(); } });
+  const r1 = await fetch(`${BASE}/studio/api/senses/search`, { method: "POST", body: big, duplex: "half", headers: { ...h, "content-type": "application/json", "x-studio-request": "1", origin: BASE } });
+  check("an oversized body without a Content-Length is refused", r1.status === 422);
+  const r2 = await fetch(`${BASE}/studio/api/senses/search`, { method: "POST", body: JSON.stringify({ q: "x".repeat(50_000) }), headers: { "content-type": "application/json", "x-studio-request": "1", origin: BASE } });
+  check("an unauthenticated oversized body is refused before it is read", r2.status === 401 || r2.status === 422 || r2.status === 413);
+  await fetch(`${BASE}/studio/logout`, { method: "POST", headers: { ...h, "x-studio-request": "1", origin: BASE } });
+}
+
 console.log(out.join("\n"));
 const failed = out.some((l) => l.startsWith("FAIL"));
 console.log(failed ? "SOME FAILED" : "ALL PASSED");

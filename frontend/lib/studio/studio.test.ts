@@ -6,7 +6,12 @@ import { PRIVACY_HEADERS, applyPrivacyHeaders, contentSecurityPolicy } from "./h
 import { sameOriginRequest } from "./origin.ts";
 import { challengeFor, newVerifier } from "./pkce.ts";
 import { listParams } from "./query.ts";
-import { FLOW_TTL_MS, MAX_SESSIONS, MemorySessionStore, looksLikeId, newId } from "./session.ts";
+import { readBoundedJson } from "./body.ts";
+import { idTokenRequirements } from "./token-options.ts";
+import { FLOW_TTL_MS, MAX_FLOWS, MAX_FLOWS_PER_BROWSER, MAX_SESSIONS, MemorySessionStore, flowIds, looksLikeId, newId, withFlowId, withoutFlowId } from "./session.ts";
+import { generateKeyPair, SignJWT, jwtVerify } from "jose";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 
 const READY = {
   SIAMSIL_STUDIO_ENABLED: "true", SIAMSIL_STUDIO_OIDC_ISSUER: "https://id.example", SIAMSIL_STUDIO_OIDC_CLIENT_ID: "studio",
@@ -126,4 +131,78 @@ test("a state-changing request needs the custom header and this site's Origin", 
 test("list requests accept only filters, a limit and a cursor, and refuse anything else without echoing it", () => {
   assert.deepEqual(listParams("https://x/studio/api/senses?status=draft&limit=50&cursor=abc"), { filters: { status: "draft" }, limit: 50, cursor: "abc" });
   for (const bad of ["?q=word", "?text=word", "?limit=abc", "?limit=1000", "?status=draft&x=1"]) assert.equal(listParams(`https://x/s${bad}`), null, bad);
+});
+
+test("sign-in flows are capped, so repeated login requests cannot grow memory", () => {
+  const s = store({ t: 0 });
+  const ids = Array.from({ length: MAX_FLOWS + 15 }, () => newId());
+  ids.forEach((id, i) => s.saveFlow(id, { state: `s${i}`, nonce: "n", verifier: "v", createdAt: 0 }));
+  assert.equal(s.takeFlowForState([ids[0]], "s0"), null); // the oldest were dropped
+  assert.ok(s.takeFlowForState([ids.at(-1)!], `s${ids.length - 1}`));
+});
+
+test("two tabs can sign in at once: each callback takes only its own flow", () => {
+  const s = store({ t: 0 });
+  const [a, b] = [newId(), newId()];
+  s.saveFlow(a, { state: "state-a", nonce: "na", verifier: "va", createdAt: 0 });
+  s.saveFlow(b, { state: "state-b", nonce: "nb", verifier: "vb", createdAt: 0 });
+  const cookie = withFlowId(withFlowId(undefined, a), b);
+  assert.deepEqual(flowIds(cookie), [a, b]);
+  assert.equal(s.takeFlowForState(flowIds(cookie), "state-a")?.flow.verifier, "va");
+  assert.equal(s.takeFlowForState(flowIds(cookie), "state-a"), null); // single use
+  assert.equal(s.takeFlowForState(flowIds(withoutFlowId(cookie, a)), "state-b")?.flow.verifier, "vb");
+  assert.equal(s.takeFlowForState(flowIds(cookie), "wrong"), null);
+  assert.equal(s.takeFlowForState(flowIds(cookie), null), null);
+});
+
+test("a browser keeps at most three open flows, and junk in the cookie is ignored", () => {
+  let cookie = "";
+  const made = Array.from({ length: 5 }, () => newId());
+  for (const id of made) cookie = withFlowId(cookie, id);
+  assert.deepEqual(flowIds(cookie), made.slice(-MAX_FLOWS_PER_BROWSER));
+  assert.deepEqual(flowIds("not-an-id.../..;x"), []);
+  assert.deepEqual(flowIds(undefined), []);
+});
+
+test("a request body is read with a hard byte limit, whatever Content-Length says", async () => {
+  const stream = (chunks: string[]) => new ReadableStream({ start(controller) { for (const c of chunks) controller.enqueue(new TextEncoder().encode(c)); controller.close(); } });
+  const post = (body: ReadableStream | string, headers: Record<string, string> = {}) =>
+    new Request("https://x/y", { method: "POST", body, headers, duplex: "half" } as RequestInit);
+  assert.deepEqual(await readBoundedJson(post('{"q":"ok"}'), 100), { q: "ok" });
+  assert.equal(await readBoundedJson(post(stream(['{"q":"', "x".repeat(500), '"}'])), 100), undefined); // no Content-Length
+  assert.equal(await readBoundedJson(post("x".repeat(500), { "content-length": "5" }), 100), undefined); // a lying length
+  assert.equal(await readBoundedJson(post("{}", { "content-length": "999999" }), 100), undefined);
+  assert.equal(await readBoundedJson(post("not json"), 100), undefined);
+  assert.equal(await readBoundedJson(new Request("https://x/y", { method: "POST" }), 100), undefined);
+});
+
+test("an ID token without an expiry is refused, and a good one is accepted", async () => {
+  const { publicKey, privateKey } = await generateKeyPair("RS256");
+  const base = () => new SignJWT({ nonce: "n" }).setProtectedHeader({ alg: "RS256" }).setIssuer("https://id.example").setSubject("owner-1").setAudience("studio");
+  const rules = idTokenRequirements("https://id.example", "studio");
+  await assert.rejects(jwtVerify(await base().sign(privateKey), publicKey, rules)); // no exp
+  const good = await base().setExpirationTime("5m").sign(privateKey);
+  assert.equal((await jwtVerify(good, publicKey, rules)).payload.sub, "owner-1");
+  await assert.rejects(jwtVerify(await base().setExpirationTime("5m").sign(privateKey), publicKey, idTokenRequirements("https://other.example", "studio")));
+  await assert.rejects(jwtVerify(await base().setExpirationTime("5m").sign(privateKey), publicKey, idTokenRequirements("https://id.example", "someone-else")));
+});
+
+function files(dir: string, name: string): string[] {
+  return readdirSync(dir).flatMap((entry) => {
+    const path = join(dir, entry);
+    return statSync(path).isDirectory() ? files(path, name) : entry === name ? [path] : [];
+  });
+}
+
+test("every Studio handler and the request interceptor go through the privacy-header helpers", () => {
+  // The helpers themselves are tested above; this keeps a new handler from skipping them.
+  const handlers = files(join(import.meta.dirname, "..", "..", "app", "(studio)"), "route.ts");
+  assert.ok(handlers.length >= 9, `found ${handlers.length} handlers`);
+  for (const path of handlers) {
+    const source = readFileSync(path, "utf8");
+    assert.match(source, /applyPrivacyHeaders|studioJson|respond\(|withOwner\(/, path);
+  }
+  const proxy = readFileSync(join(import.meta.dirname, "..", "..", "proxy.ts"), "utf8");
+  assert.ok((proxy.match(/applyPrivacyHeaders/g) ?? []).length >= 3);
+  assert.match(proxy, /Content-Security-Policy/);
 });

@@ -26,14 +26,31 @@ export interface SessionStore {
   saveFlow(id: string, flow: FlowState): void;
   /** Single use: returns the flow and forgets it. */
   takeFlow(id: string | undefined | null): FlowState | null;
+  /** Single use, and only the flow whose state matches: a stray or older flow in the same browser is left alone. */
+  takeFlowForState(ids: string[], state: string | null): { id: string; flow: FlowState } | null;
 }
 
 export const MAX_SESSIONS = 2;
 export const FLOW_TTL_MS = 10 * 60_000;
+/** Sign-in flows waiting for their redirect, across all browsers; the oldest are dropped first, so repeated /studio/login calls cannot grow memory. */
+export const MAX_FLOWS = 20;
+/** Sign-in flows one browser may have open at once (two tabs, a retry). */
+export const MAX_FLOWS_PER_BROWSER = 3;
 const ID_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
 export function newId(): string {
   return randomBytes(32).toString("base64url");
+}
+
+/** The flow cookie holds up to MAX_FLOWS_PER_BROWSER flow identifiers joined by dots, newest last. */
+export function flowIds(cookie: string | undefined | null): string[] {
+  return (cookie ?? "").split(".").filter((part) => looksLikeId(part)).slice(-MAX_FLOWS_PER_BROWSER);
+}
+export function withFlowId(cookie: string | undefined | null, id: string): string {
+  return [...flowIds(cookie).filter((existing) => existing !== id), id].slice(-MAX_FLOWS_PER_BROWSER).join(".");
+}
+export function withoutFlowId(cookie: string | undefined | null, id: string): string {
+  return flowIds(cookie).filter((existing) => existing !== id).join(".");
 }
 
 export function looksLikeId(value: string | undefined | null): value is string {
@@ -94,7 +111,20 @@ export class MemorySessionStore implements SessionStore {
 
   saveFlow(id: string, flow: FlowState): void {
     this.sweep();
+    while (this.flows.size >= MAX_FLOWS) this.flows.delete(this.flows.keys().next().value!);
     this.flows.set(id, flow);
+  }
+
+  takeFlowForState(ids: string[], state: string | null): { id: string; flow: FlowState } | null {
+    if (!state) return null;
+    for (const id of ids) {
+      const flow = this.flows.get(id);
+      if (flow && flow.state === state) {
+        this.flows.delete(id);
+        return this.now() - flow.createdAt > FLOW_TTL_MS ? null : { id, flow };
+      }
+    }
+    return null;
   }
 
   takeFlow(id: string | undefined | null): FlowState | null {

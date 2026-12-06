@@ -37,7 +37,7 @@ export function proxy(request: NextRequest) {
   const signedIn = looksLikeId(request.cookies.get(SESSION_COOKIE)?.value);
   const open = OPEN_PATHS.includes(pathname) || pathname.startsWith("/studio/signed-out/");
   if (!signedIn && !open) {
-    if (pathname.startsWith("/studio/api/")) return privateJson(401, "session_expired", "Your session has ended. Sign in again.");
+    if (pathname.startsWith("/studio/api/") || pathname === "/studio/logout") return privateJson(401, "session_expired", "Your session has ended. Sign in again.");
     return NextResponse.redirect(new URL("/studio/login", request.url), { status: 302, headers: applyPrivacyHeaders(new Headers()) });
   }
 

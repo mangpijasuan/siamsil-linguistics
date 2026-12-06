@@ -3,14 +3,19 @@ import { NextResponse } from "next/server";
 import { FLOW_COOKIE, SESSION_COOKIE, studioConfig } from "@/lib/studio/config";
 import { SESSION_COOKIE_OPTIONS } from "@/lib/studio/guard";
 import { applyPrivacyHeaders } from "@/lib/studio/headers";
-import { completeSignIn } from "@/lib/studio/oidc";
+import { completeSignIn, logSignInFailure } from "@/lib/studio/oidc";
+import { flowIds, withoutFlowId } from "@/lib/studio/session";
 import { sessionStore } from "@/lib/studio/store";
 
 export const dynamic = "force-dynamic";
 
-function refuse(status = 403) {
+const FLOW_COOKIE_OPTIONS = { path: "/", secure: true, httpOnly: true, sameSite: "lax" as const };
+
+function refuse(remaining: string, status = 403) {
   const response = new NextResponse("Sign-in was not completed.", { status, headers: applyPrivacyHeaders(new Headers({ "content-type": "text/plain" })) });
-  response.cookies.set(FLOW_COOKIE, "", { path: "/", secure: true, httpOnly: true, sameSite: "lax", maxAge: 0 });
+  // Only the flow that was tried is forgotten; another tab's flow in the same browser stays valid.
+  if (remaining) response.cookies.set(FLOW_COOKIE, remaining, { ...FLOW_COOKIE_OPTIONS, maxAge: 600 });
+  else response.cookies.set(FLOW_COOKIE, "", { ...FLOW_COOKIE_OPTIONS, maxAge: 0 });
   return response;
 }
 
@@ -20,19 +25,23 @@ export async function GET(request: Request) {
   if (!config.enabled) return new NextResponse(null, { status: 404 });
   const url = new URL(request.url);
   const cookie = request.headers.get("cookie")?.split(/;\s*/).find((part) => part.startsWith(`${FLOW_COOKIE}=`))?.slice(FLOW_COOKIE.length + 1);
-  const flow = sessionStore().takeFlow(cookie); // single use, even when the rest fails
-  const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
-  if (!flow || !code || !state || state !== flow.state || url.searchParams.has("error")) return refuse();
+  const code = url.searchParams.get("code");
+  const taken = sessionStore().takeFlowForState(flowIds(cookie), state); // single use, and only the flow this state belongs to
+  if (!taken || !code || url.searchParams.has("error")) return refuse(cookie ?? "");
+  const { flow, id: flowId } = taken;
+  const remaining = withoutFlowId(cookie, flowId);
   try {
     const identity = await completeSignIn(config, { code, verifier: flow.verifier, nonce: flow.nonce });
     const session = sessionStore().create(identity);
     const response = NextResponse.redirect(new URL("/studio", config.redirectUri!), 302);
     applyPrivacyHeaders(response.headers);
     response.cookies.set(SESSION_COOKIE, session.id, SESSION_COOKIE_OPTIONS);
-    response.cookies.set(FLOW_COOKIE, "", { path: "/", secure: true, httpOnly: true, sameSite: "lax", maxAge: 0 });
+    if (remaining) response.cookies.set(FLOW_COOKIE, remaining, { ...FLOW_COOKIE_OPTIONS, maxAge: 600 });
+    else response.cookies.set(FLOW_COOKIE, "", { ...FLOW_COOKIE_OPTIONS, maxAge: 0 });
     return response;
-  } catch {
-    return refuse();
+  } catch (failure) {
+    logSignInFailure("callback", failure);
+    return refuse(remaining);
   }
 }

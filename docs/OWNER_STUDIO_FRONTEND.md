@@ -49,7 +49,7 @@ node frontend/scripts/studio-verify.mjs
 
 - **Real sign-in flow** (mock provider, real API, real PostgreSQL): sign-in, list, detail, filter, body-only search, sign-out all work; **no console errors under the strict CSP** (nonce and hashes only; no `unsafe-inline` for scripts).
 - **Session cookie** `__Host-siamsil-studio`: 43-character opaque id, `HttpOnly; Secure; SameSite=Strict; Path=/`; nothing in local storage; no token anywhere in the page.
-- **`studio-verify.mjs`: 30 checks pass** (unauthenticated redirect/401, unknown and malformed session ids, owner API unreachable through the public rewrite, text or unknown parameters refused without echo, POST needs the custom header and this site's Origin, logout needs the same and revokes the session on the server so a copied cookie is dead, callback without a flow, with the wrong state, and replayed are refused, PKCE S256/state/nonce present, flow cookie `Lax`).
+- **`studio-verify.mjs`: 37 checks pass** (unauthenticated redirect/401, unknown and malformed session ids, owner API unreachable through the public rewrite, text or unknown parameters refused without echo, POST needs the custom header and this site's Origin, logout needs the same and revokes the session on the server so a copied cookie is dead, callback without a flow, with the wrong state, and replayed are refused, PKCE S256/state/nonce present, flow cookie `Lax`).
 - **Flag off:** every `/studio` path, with GET, POST and RSC/prefetch headers, returns 404; `robots.txt` disallows; the sitemap has no Studio URL.
 - **Wrong person:** a provider that signs in a different subject is refused (403), no session is created.
 - **API refuses the token** (wrong audience): the Studio returns 401, ends the session and clears the cookie.
@@ -63,6 +63,25 @@ node frontend/scripts/studio-verify.mjs
 3. **Approval-currency filter is missing.** Section 19.5 asks the filters to offer "Stale"; the API computes currency per row and cannot filter on it at 450K senses without a stored value. Proposal for RC-5: maintain a small `approval_currency` column in the same transaction as each write, then filter on it. Until then the badge shows Stale but the filter does not.
 4. **One-character search** is refused in the browser and by the API (minimum two).
 5. **The provider is still unchosen (D5).** Everything here uses standard OIDC and was verified against a mock; a real provider needs its audience, token lifetime and passkey/password-manager support confirmed (WCAG 3.3.8).
+
+## Review findings addressed (2026-12-06)
+
+An automated review of the pull request raised 15 findings; each was checked against the code. Thirteen led to changes (several seed-script findings are item 10), one was resolved by the Review Center backend reaching `main`, and one was examined and left as is:
+1. **Search body size.** The route now checks the origin and the session first, then reads the body through a byte-counting reader that stops at 4 KB whatever `Content-Length` says (`lib/studio/body.ts`, tested).
+2. **Login flows are capped** (20 waiting, oldest dropped; 3 per browser), so repeated `/studio/login` calls cannot grow memory.
+3. **Two tabs can sign in at once.** The flow cookie holds up to three flow identifiers and the callback takes only the flow its `state` belongs to; the other tab's flow stays valid (checked live).
+4. **Sign-out is honest.** A refused or failed logout no longer navigates to "signed out"; it says the session may still be active. The interceptor answers `/studio/logout` with 401 JSON when there is no session cookie.
+5. **ID tokens must carry `exp`** (and `sub`, `iss`, `aud`); tested with a token that has none.
+6. **The provider's authorization endpoint keeps its own query parameters.**
+7. **History failures show as errors**, not as "no decisions"; answers still in flight when a session ends are ignored.
+8. **A failed filter or search clears the old results and cursor** instead of showing them under the new controls.
+9. **Sign-in failures are logged** by stage and a fixed reason only (no tokens, codes, state or user values).
+10. **Seed script:** explicit refusals instead of `assert`, refuses any existing source, entry or sense, is one transaction, and records the real count (70).
+11. **The review backend** the Studio calls is now in `main` (#145); no change here.
+12. **Header wiring:** a structural test fails if a Studio handler or the interceptor stops using the privacy helpers; the live checks assert the headers on 401, 403, 404, 422 and 200 responses. A unit test of the interceptor itself is not possible in `node --test` (it needs the Next.js runtime), so that part stays a live check.
+
+Examined and not changed:
+- **Display rights per source.** The review asks the Studio to withhold text from sources whose `display` use is `needs_review`. The Studio is the owner's private review tool behind owner-only authentication; showing the owner their own corpus to review it is not the public display that the register's `display` use governs. Loading real data is gated separately (design section 14.2, RC-7), and every sense shows its source's rights status with the notice that approval is not rights clearance. This is the owner's call: if you want review itself to depend on a per-source clearance, say so and it becomes a check in the API.
 
 ## Not done
 

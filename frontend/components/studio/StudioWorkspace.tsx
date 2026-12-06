@@ -54,6 +54,8 @@ export default function StudioWorkspace() {
   const [detail, setDetail] = useState<SenseDetail | null>(null);
   const [history, setHistory] = useState<HistoryItem[] | null>(null);
   const [detailError, setDetailError] = useState<Failure>(null);
+  const [historyError, setHistoryError] = useState<Failure>(null);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
   const [pane, setPane] = useState<"list" | "detail">("list");
   const [ended, setEnded] = useState(false);
   const listRequest = useRef(0);
@@ -64,6 +66,7 @@ export default function StudioWorkspace() {
 
   const endSession = useCallback(() => {
     // Nothing from the owner's data stays in this page once the session is over.
+    listRequest.current += 1; detailRequest.current += 1; // answers still on their way are ignored
     setItems([]); setNext(null); setDetail(null); setHistory(null); setSummary(null); setSelected(null); setEnded(true);
   }, []);
 
@@ -71,6 +74,7 @@ export default function StudioWorkspace() {
     const id = ++listRequest.current;
     setLoading(true);
     setListError(null);
+    if (reset) { setItems([]); setNext(null); } // never show old results, or reuse their cursor, under new filters
     const result = applied
       ? await call<SensePage>(`/studio/api/senses/search?${params(filters, cursor)}`, {
           method: "POST", headers: { "content-type": "application/json", "x-studio-request": "1" }, body: JSON.stringify({ q: applied }),
@@ -110,7 +114,7 @@ export default function StudioWorkspace() {
 
   async function open(id: string) {
     const request = ++detailRequest.current;
-    setSelected(id); setPane("detail"); setDetail(null); setHistory(null); setDetailError(null);
+    setSelected(id); setPane("detail"); setDetail(null); setHistory(null); setDetailError(null); setHistoryError(null);
     const [one, past] = await Promise.all([
       call<SenseDetail>(`/studio/api/senses/${id}`), call<{ items: HistoryItem[] }>(`/studio/api/senses/${id}/history`),
     ]);
@@ -119,8 +123,10 @@ export default function StudioWorkspace() {
       if (one.error.code === "session_expired") return endSession();
       return setDetailError(one.error);
     }
+    if (!past.ok && past.error.code === "session_expired") return endSession();
     setDetail(one.data);
-    setHistory(past.ok ? past.data.items : []);
+    setHistory(past.ok ? past.data.items : null);
+    setHistoryError(past.ok ? null : past.error);
     backRef.current?.focus();
   }
 
@@ -131,7 +137,13 @@ export default function StudioWorkspace() {
   }
 
   async function signOut() {
-    await call("/studio/logout", { method: "POST", headers: { "x-studio-request": "1" } });
+    setSignOutError(null);
+    const result = await call("/studio/logout", { method: "POST", headers: { "x-studio-request": "1" } });
+    // A 401 means the session was already gone; any other failure means it may still be live, so say so and stay.
+    if (!result.ok && result.error.code !== "session_expired") {
+      setSignOutError("Sign out did not complete, so your session may still be active. Try again.");
+      return;
+    }
     endSession();
     window.location.replace("/studio/signed-out");
   }
@@ -163,6 +175,7 @@ export default function StudioWorkspace() {
         <span className="studio-title">Owner review<span className="studio-private"> (private)</span></span>
         <button type="button" className="studio-button studio-signout" onClick={signOut}>Sign out</button>
       </header>
+      {signOutError ? <p role="alert" className="studio-error studio-signout-error">{signOutError}</p> : null}
       <div className="studio-body">
        <div className="studio-grid">
         <aside className="studio-pane studio-filters" aria-label="Search and filters">
@@ -228,7 +241,7 @@ export default function StudioWorkspace() {
           {detailError ? <p role="alert" className="studio-error">{detailError.message}</p> : null}
           {!selected && !detailError ? <p className="studio-empty">Choose a sense to see it here.</p> : null}
           {selected && !detail && !detailError ? <p>Loading…</p> : null}
-          {detail ? <Detail detail={detail} history={history} /> : null}
+          {detail ? <Detail detail={detail} history={history} historyError={historyError} /> : null}
         </section>
        </div>
       </div>
@@ -236,7 +249,7 @@ export default function StudioWorkspace() {
   );
 }
 
-function Detail({ detail, history }: { detail: SenseDetail; history: HistoryItem[] | null }) {
+function Detail({ detail, history, historyError }: { detail: SenseDetail; history: HistoryItem[] | null; historyError: Failure }) {
   return (
     <article className="studio-article">
       <h2><span lang="ctd">{detail.headword}</span>{detail.part_of_speech ? <span className="studio-pos"> ({detail.part_of_speech})</span> : null}</h2>
@@ -256,7 +269,7 @@ function Detail({ detail, history }: { detail: SenseDetail; history: HistoryItem
         <p className="studio-meta">{Object.entries(detail.rights).map(([k, v]) => `${k}: ${v}`).join(" · ") || "No rights status recorded."}</p>
         <p className="studio-note">{detail.rights_notice}</p></section>
       <section><h3>History</h3>
-        {history === null ? <p>Loading…</p> : history.length === 0 ? <p className="studio-empty">No decisions or revisions yet.</p> : (
+        {historyError ? <p role="alert" className="studio-error">The history could not be loaded. {historyError.message}</p> : history === null ? <p>Loading…</p> : history.length === 0 ? <p className="studio-empty">No decisions or revisions yet.</p> : (
           <ol className="studio-history">{history.map((h, i) => <li key={i}><span className="studio-meta">{h.at ? new Date(h.at).toLocaleString() : "imported"}</span> {h.kind === "audit" && typeof h.detail.action === "string" ? h.detail.action.replace(/^dictionary\./, "").replace(/_/g, " ") : h.kind}{typeof h.detail.decision === "string" ? ` · ${h.detail.decision}` : ""}{typeof h.detail.actor_code === "string" ? ` · ${h.detail.actor_code}` : ""}</li>)}</ol>)}
       </section>
     </article>

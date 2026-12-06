@@ -3,6 +3,7 @@ import "server-only";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
 import { challengeFor, newVerifier, randomToken } from "./pkce";
+import { idTokenRequirements } from "./token-options";
 import type { StudioConfig } from "./config";
 
 type Discovery = { issuer: string; authorization_endpoint: string; token_endpoint: string; jwks_uri: string };
@@ -24,9 +25,9 @@ async function discovery(config: StudioConfig) {
   const response = await fetch(`${issuer}/.well-known/openid-configuration`, {
     cache: "no-store", redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS),
   });
-  if (!response.ok) throw new Error("discovery failed");
+  if (!response.ok) throw new SignInRefused("discovery failed");
   const document = (await response.json()) as Record<string, unknown>;
-  if (typeof document.issuer !== "string" || document.issuer.replace(/\/+$/, "") !== issuer) throw new Error("discovery: issuer mismatch");
+  if (typeof document.issuer !== "string" || document.issuer.replace(/\/+$/, "") !== issuer) throw new SignInRefused("discovery: issuer mismatch");
   const value: Discovery = {
     issuer: document.issuer,
     authorization_endpoint: safeEndpoint(document.authorization_endpoint, "authorization_endpoint"),
@@ -42,15 +43,25 @@ export async function beginSignIn(config: StudioConfig) {
   const { value } = await discovery(config);
   const flow = { state: randomToken(), nonce: randomToken(), verifier: newVerifier() };
   const url = new URL(value.authorization_endpoint);
-  url.search = new URLSearchParams({
+  // Added to whatever query the provider's endpoint already carries, never replacing it.
+  for (const [name, value] of Object.entries({
     response_type: "code", client_id: config.clientId!, redirect_uri: config.redirectUri!, scope: config.scopes,
     state: flow.state, nonce: flow.nonce, code_challenge: challengeFor(flow.verifier), code_challenge_method: "S256",
     ...(config.audience ? { audience: config.audience } : {}),
-  }).toString();
+  })) url.searchParams.set(name, value);
   return { url: url.toString(), flow };
 }
 
 export class SignInRefused extends Error {}
+
+/**
+ * What the operator sees when sign-in breaks: the stage and a short reason, never a token, code, state or user value.
+ * SignInRefused reasons are fixed phrases written here; anything else is reduced to its error class.
+ */
+export function logSignInFailure(stage: "login" | "callback", failure: unknown): void {
+  const reason = failure instanceof SignInRefused ? failure.message : failure instanceof Error ? failure.name : "unknown";
+  console.error(`[studio] sign-in failed at ${stage}: ${reason}`);
+}
 
 /** Exchange the code and verify the ID token. Throws SignInRefused for any reason; the reason is not shown to the browser. */
 export async function completeSignIn(config: StudioConfig, input: { code: string; verifier: string; nonce: string }) {
@@ -68,9 +79,7 @@ export async function completeSignIn(config: StudioConfig, input: { code: string
   if (typeof tokens.access_token !== "string" || typeof tokens.id_token !== "string") throw new SignInRefused("tokens missing");
   let payload;
   try {
-    ({ payload } = await jwtVerify(tokens.id_token, jwks, {
-      issuer: value.issuer, audience: config.clientId!, algorithms: ["RS256", "ES256"], clockTolerance: 30,
-    }));
+    ({ payload } = await jwtVerify(tokens.id_token, jwks, idTokenRequirements(value.issuer, config.clientId!)));
   } catch {
     throw new SignInRefused("id token invalid");
   }
