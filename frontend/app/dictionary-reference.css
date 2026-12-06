@@ -59,16 +59,7 @@ html[data-app-theme="dark"] .dict-root .dict-review-badge { background: #443217;
 @media (min-width: 960px) {
   .dict-root { height: calc(100dvh - 80px); min-height: 460px; }
   .dict-root .dict-body { min-height: 0; }
-  .dict-root .dict-list-col, .dict-root .dict-az-rail, .dict-root .dict-detail { height: auto; min-height: 0; align-self: stretch; }
-  .dict-root .dict-az-rail { width: 48px; padding: 10px 5px; gap: 4px; scrollbar-width: thin; scrollbar-color: var(--ds-ink-3) var(--ds-surface-2); position: relative; }
-  .dict-root .dict-az-rail::-webkit-scrollbar { display: block; width: 4px; }
-  .dict-root .dict-az-rail::-webkit-scrollbar-thumb { background: var(--ds-ink-3); border-radius: 4px; }
-  .dict-root .dict-az-letter { width: 33px; min-height: 30px; color: var(--ds-ink); border-radius: 6px; }
-  .dict-root .dict-az-letter:hover { background: var(--ds-surface-2); }
-  .dict-root .dict-az-letter.active { color: #fff; background: #183153; }
-  html[data-app-theme="dark"] .dict-root .dict-az-letter.active { background: #1D3A63; outline: 1px solid #D4AF37; outline-offset: -1px; }
-  .dict-root .dict-az-letter:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: -2px; }
-  .dict-root .dict-az-letter.dim { color: var(--ds-ink-3); opacity: .65; }
+  .dict-root .dict-list-col, .dict-root .dict-detail { height: auto; min-height: 0; align-self: stretch; }
   .dict-root .dict-detail { width: clamp(310px,32vw,440px); }
 }
 @media (max-width: 479px) {
@@ -77,3 +68,24 @@ html[data-app-theme="dark"] .dict-root .dict-review-badge { background: #443217;
   .dict-root .dict-search-input { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .dict-root .dict-langs svg { transition: none; } }
+
+/* ── All | A–Z index: one bar above the results ─────────────── */
+.dict-root .alpha-divider { flex-shrink: 0; width: 1px; height: 22px; align-self: center; background: var(--ds-line); margin: 0 4px; }
+@media (min-width: 960px) {
+  /* From tablet width the index wraps and stays pinned above the list, so every letter is reachable at any window height. */
+  .dict-root .dict-alpha-strip-mobile { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; position: sticky; top: 0; z-index: 2; padding: 8px 12px; overflow: visible; background: var(--ds-surface); border-bottom: 1px solid var(--ds-line); }
+  .dict-root .dict-alpha-bar .alpha-chip { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; padding: 0 6px; border-radius: 8px; font-size: 13px; color: var(--ds-ink); }
+  .dict-root .dict-alpha-bar .alpha-chip.active { background: #183153; border-color: #183153; color: #fff; }
+  html[data-app-theme="dark"] .dict-root .dict-alpha-bar .alpha-chip.active { background: #1D3A63; border-color: #D4AF37; }
+  .dict-root .dict-alpha-bar .dict-letter-unavailable { color: var(--ds-ink-3); opacity: .6; }
+}
+
+/* ── Dictionary Reference card: context and save at the top, notes below ── */
+.dict-root .dict-ref-context { display: inline-block; margin: 0 0 8px; padding: 3px 10px; border-radius: 999px; background: var(--ds-surface-2); color: var(--ds-ink-2); font-size: 12px; font-weight: 600; }
+.dict-root .dict-detail-top { position: sticky; top: -28px; z-index: 1; background: var(--ds-surface); padding: 4px 0 8px; margin-top: -4px; }
+.dict-root .dict-ref-notes { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--ds-line); font-size: 13px; }
+.dict-root .dict-ref-notes summary { min-height: 36px; display: flex; align-items: center; cursor: pointer; font-weight: 700; color: var(--ds-ink); }
+.dict-root .dict-ref-notes ul { list-style: none; margin: 6px 0 10px; padding: 0; display: grid; gap: 8px; }
+.dict-root .dict-ref-notes li strong { display: block; font-size: 13px; color: var(--ds-ink); }
+.dict-root .dict-ref-notes li span { font-size: 12px; color: var(--ds-ink-2); line-height: 1.5; }
+.dict-root .dict-ref-notes a { color: var(--ds-link); text-decoration: underline; text-underline-offset: 3px; }

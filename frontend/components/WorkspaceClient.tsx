@@ -5,6 +5,7 @@ import AppearanceSelect from "@/components/AppearanceSelect";
 import { useCallback, useEffect, useState } from "react";
 import { IconArrow, IconBook, IconCross, IconSearch, IconTranslate } from "@/components/Icons";
 import { bibleHref } from "@/lib/bible/references";
+import { translateHref } from "@/lib/translate";
 import {
   clearSearches,
   clearWorkspace,
@@ -12,6 +13,7 @@ import {
   exportWorkspace,
   isEmpty,
   readWorkspace,
+  removeSavedTranslation,
   removeSavedWord,
   type Workspace,
 } from "@/lib/workspace";
@@ -76,9 +78,10 @@ export default function WorkspaceClient() {
     setMessage("Your workspace was cleared from this browser.");
   }
 
-  const { savedWords, searches, recentChapters, bookmarks, notes, highlights, learning } = workspace;
+  const { savedWords, savedTranslations, searches, recentChapters, bookmarks, notes, highlights, learning } = workspace;
   const stats = [
     { label: "Saved words", value: savedWords.length },
+    { label: "Saved translations", value: savedTranslations.length },
     { label: "Recent searches", value: searches.length },
     { label: "Bible bookmarks", value: bookmarks.length },
     { label: "Notes and highlights", value: notes.length + highlights },
@@ -141,6 +144,23 @@ export default function WorkspaceClient() {
           )}
         </Section>
 
+        <Section id="ws-translations" title="Saved translations" action={<Link href="/zomitranslate">Translate →</Link>}>
+          {savedTranslations.length === 0 ? <Empty>Use Save on an experimental machine translation to keep it here.</Empty> : (
+            <ul className="ws-list">
+              {savedTranslations.map((item) => (
+                <li key={item.id}>
+                  <Link href={translateHref(item.source, item.direction)} className="ws-item">
+                    <strong lang={item.direction === "ctd-en" ? "ctd" : "en"}>{item.source}</strong>
+                    <span lang={item.direction === "ctd-en" ? "en" : "ctd"}>{item.target}</span>
+                    <span className="ws-meta">Experimental machine translation · not verified{item.system ? ` · ${item.system}` : ""}</span>
+                  </Link>
+                  <button type="button" className="ws-remove" aria-label={`Remove saved translation of ${item.source}`}
+                    onClick={() => setWorkspace({ ...workspace, savedTranslations: removeSavedTranslation(window.localStorage, item.id) })}>Remove</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
         <Section id="ws-searches" title="Recent searches"
           action={searches.length > 0 && <button type="button" className="ws-link-button" onClick={() => { clearSearches(window.localStorage); refresh(); }}>Clear</button>}>
           {searches.length === 0 ? <Empty>Your dictionary and translation searches will be listed here.</Empty> : (

@@ -13,6 +13,7 @@ export type StorageLike = {
 /** The person's own data. "Clear" removes these; reading settings stay. */
 export const DATA_KEYS = [
   "siamsil.saved-words",
+  "siamsil.saved-translations",
   "siamsil.search-history",
   "siamsil.bible-recent",
   "siamsil.bible.saved",
@@ -21,6 +22,8 @@ export const DATA_KEYS = [
 ] as const;
 
 export type WorkspaceWord = { id: number; english: string; zomi: string | null };
+/** A machine translation the person kept. Always experimental and unreviewed; kept apart from saved dictionary words. */
+export type WorkspaceTranslation = { id: string; source: string; target: string; direction: "en-ctd" | "ctd-en"; system: string; version: string; at: number };
 export type WorkspaceSearch = { kind: "dictionary" | "translate"; query: string; at: number };
 export type WorkspaceChapter = { v: string; version: string; book: number; bookName: string; chapter: number };
 export type WorkspaceVerse = { version: string; book: number; chapter: number; verse: number; label: string; at: string };
@@ -28,6 +31,7 @@ export type WorkspaceNote = WorkspaceVerse & { text: string };
 
 export type Workspace = {
   savedWords: WorkspaceWord[];
+  savedTranslations: WorkspaceTranslation[];
   searches: WorkspaceSearch[];
   recentChapters: WorkspaceChapter[];
   bookmarks: WorkspaceVerse[];
@@ -37,7 +41,7 @@ export type Workspace = {
 };
 
 export function emptyWorkspace(): Workspace {
-  return { savedWords: [], searches: [], recentChapters: [], bookmarks: [], notes: [], highlights: 0,
+  return { savedWords: [], savedTranslations: [], searches: [], recentChapters: [], bookmarks: [], notes: [], highlights: 0,
     learning: { streak: 0, xp: 0 } };
 }
 
@@ -89,6 +93,14 @@ export function readWorkspace(storage: StorageLike): Workspace {
         zomi: typeof item.zomi === "string" ? item.zomi : null });
     }
   }
+  for (const item of list(parse(storage, "siamsil.saved-translations"))) {
+    if (typeof item.id === "string" && typeof item.source === "string" && typeof item.target === "string"
+      && (item.direction === "en-ctd" || item.direction === "ctd-en")) {
+      workspace.savedTranslations.push({ id: item.id, source: item.source, target: item.target, direction: item.direction,
+        system: typeof item.system === "string" ? item.system : "", version: typeof item.version === "string" ? item.version : "",
+        at: typeof item.at === "number" ? item.at : 0 });
+    }
+  }
   for (const item of list(parse(storage, "siamsil.search-history"))) {
     if ((item.kind === "dictionary" || item.kind === "translate") && typeof item.query === "string") {
       workspace.searches.push({ kind: item.kind, query: item.query, at: typeof item.at === "number" ? item.at : 0 });
@@ -117,7 +129,7 @@ export function readWorkspace(storage: StorageLike): Workspace {
 }
 
 export function isEmpty(workspace: Workspace): boolean {
-  return !workspace.savedWords.length && !workspace.searches.length && !workspace.recentChapters.length
+  return !workspace.savedWords.length && !workspace.savedTranslations.length && !workspace.searches.length && !workspace.recentChapters.length
     && !workspace.bookmarks.length && !workspace.notes.length && !workspace.highlights
     && !workspace.learning.streak && !workspace.learning.xp;
 }
@@ -163,6 +175,20 @@ export function removeSavedWord(storage: StorageLike, id: number): WorkspaceWord
   const next = readWorkspace(storage).savedWords.filter((word) => word.id !== id);
   storage.setItem("siamsil.saved-words", JSON.stringify(next));
   return next;
+}
+
+/** Remove one saved translation; returns the remaining list, stored. */
+export function removeSavedTranslation(storage: StorageLike, id: string): WorkspaceTranslation[] {
+  const next = readWorkspace(storage).savedTranslations.filter((item) => item.id !== id);
+  storage.setItem("siamsil.saved-translations", JSON.stringify(next));
+  return next;
+}
+
+/** A stable identifier for a translation, so saving the same one twice toggles it instead of duplicating it. */
+export function savedTranslationId(direction: string, system: string, source: string, target: string): string {
+  let hash = 5381;
+  for (const char of `${direction}\n${system}\n${source}\n${target}`) hash = ((hash * 33) ^ char.codePointAt(0)!) >>> 0;
+  return `${direction}:${hash.toString(36)}`;
 }
 
 /** Clear search history only. */

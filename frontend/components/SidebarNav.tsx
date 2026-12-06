@@ -29,37 +29,40 @@ type NavTab = {
   hint: string;
   /** A static page outside the Next.js app: opened with a plain link so the browser loads it normally. */
   plain?: boolean;
+  /** A small tag after the label, for example where the data is kept. */
+  badge?: string;
 };
 
 const NAV_GROUPS: Array<{ title: string; tabs: NavTab[] }> = [
   {
-    title: "Language",
+    title: "Overview",
+    tabs: [{ href: "/", Icon: IconHome, glyph: "home", label: "Home", short: "Home", hint: "Your Zomi library" }],
+  },
+  {
+    title: "Language & Texts",
     tabs: [
-      { href: "/", Icon: IconHome, glyph: "home", label: "Home", short: "Home", hint: "Your Zomi library" },
       { href: "/zomidictionary", Icon: IconBook, glyph: "dictionary", label: "Dictionary", short: "Dictionary", hint: "Zomi–English" },
       { href: "/zomitranslate", Icon: IconTranslate, glyph: "translate", label: "Translate", short: "Translate", hint: "Retrieve known pairs" },
+      { href: "/bible", Icon: IconCross, glyph: "bible", label: "Bible", short: "Bible", hint: "Laisiangtho" },
     ],
   },
   {
-    title: "Read",
+    title: "Library & Study",
     tabs: [
-      { href: "/bible", Icon: IconCross, glyph: "bible", label: "Bible", short: "Bible", hint: "Laisiangtho" },
       { href: "/library", Icon: IconLibrary, glyph: "library", label: "Library", short: "Library", hint: "Books & archives" },
       { href: "/songs", Icon: IconMusic, label: "Songs", short: "Songs", hint: "Songs & Hymns · Zomi worship song reader" },
+      { href: "/learning", Icon: IconAcademic, glyph: "learn", label: "Learn", short: "Learn", hint: "Grammar & phrases" },
     ],
   },
   {
-    title: "Learn",
+    title: "Community & Tools",
     tabs: [
-      { href: "/learning", Icon: IconAcademic, glyph: "learn", label: "Learn", short: "Learn", hint: "Grammar & phrases" },
       { href: "/chat", Icon: IconAI, glyph: "ai", label: "SI", short: "SI", hint: "Siamsil Intelligence — retrieval assistant" },
+      { href: "/church-manager/index.html", Icon: IconHome, glyph: "church", label: "Church", short: "Church", hint: "People, giving & learning", plain: true },
     ],
   },
 ];
-const COMMUNITY_TABS: NavTab[] = [
-  { href: "/church-manager/index.html", Icon: IconHome, glyph: "church", label: "Church", short: "Church", hint: "People, giving & learning", plain: true },
-];
-const PROFILE_TAB: NavTab = { href: "/workspace", Icon: IconUser, glyph: "profile", label: "Workspace", short: "Workspace", hint: "Local saved words, progress & appearance" };
+const PROFILE_TAB: NavTab = { href: "/workspace", Icon: IconUser, glyph: "profile", label: "Workspace", short: "Workspace", hint: "Local saved words, progress & appearance", badge: "Local" };
 
 const SIDEBAR_KEY = "siamsil-sidebar-collapsed";
 const DESKTOP_QUERY = "(min-width: 1024px)";
@@ -93,6 +96,7 @@ function NavLink({ tab, pathname, onNavigate }: { tab: NavTab; pathname: string;
       <span className="side-panel-icon">{tab.glyph ? <span className="st-nav-glyph" style={{ ["--glyph" as string]: `url(/theme/nav-${tab.glyph}.png)` }} aria-hidden="true" /> : <tab.Icon size={26} />}</span>
       <span className="side-panel-copy">
         <span className="side-panel-label">{tab.label}</span>
+        {tab.badge ? <span className="side-panel-badge">{tab.badge}</span> : null}
         <span className="side-panel-hint">{tab.hint}</span>
       </span>
       <span className="side-panel-short" aria-hidden="true">{tab.short}</span>
@@ -104,24 +108,20 @@ function Navigation({ pathname, onNavigate }: { pathname: string; onNavigate?: (
   return (
     <nav className="side-panel-nav" aria-label="Primary navigation">
       {NAV_GROUPS.map((group) => (
-        <div key={group.title} className="side-panel-group">
-          <div className="side-panel-group-title">{group.title}</div>
+        <div key={group.title} className="side-panel-group" role="group" aria-label={group.title}>
+          <div className="side-panel-group-title" aria-hidden="true">{group.title}</div>
           {group.tabs.map((tab) => (
             <NavLink key={tab.href} tab={tab} pathname={pathname} onNavigate={onNavigate} />
           ))}
         </div>
       ))}
-      <div className="side-panel-group">
-        <div className="side-panel-group-title">Community</div>
-        {COMMUNITY_TABS.map((tab) => (
-          <NavLink key={tab.href} tab={tab} pathname={pathname} onNavigate={onNavigate} />
-        ))}
-      </div>
-      <div className="side-panel-group side-panel-group-end">
+      {/* Workspace and account stay pinned at the foot of the rail. */}
+      <div className="side-panel-account" role="group" aria-label="Workspace and account">
+        <div className="side-panel-group-title" aria-hidden="true">Workspace &amp; account</div>
         <NavLink tab={PROFILE_TAB} pathname={pathname} onNavigate={onNavigate} />
-        <div className="drawer-account-actions">
+        <div className="side-panel-account-actions">
           <Link href="/signin" onClick={onNavigate}>Sign in</Link>
-          <Link href="/signup" onClick={onNavigate}>Sign up</Link>
+          <Link href="/signup" className="side-panel-signup" onClick={onNavigate}>Sign up</Link>
         </div>
       </div>
     </nav>
