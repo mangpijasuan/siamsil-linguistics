@@ -138,3 +138,9 @@ test("English text is recognised; placeholder text is not", () => {
   assert.equal(looksEnglish("ZOMI_PLACEHOLDER another_one"), false);
   assert.equal(looksEnglish(""), false);
 });
+
+test("longer text is never placed in a lookup link", () => {
+  const long = "one two three four five six seven eight nine ten";
+  assert.equal(translateHref(long, "en-ctd"), "/zomitranslate?dir=en-ctd");
+  assert.equal(translateHref("water", "en-ctd"), "/zomitranslate?q=water&dir=en-ctd");
+});

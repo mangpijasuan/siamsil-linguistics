@@ -89,7 +89,8 @@ export function isLongText(text: string): boolean {
 export function translateHref(query: string, direction: Direction): string {
   const value = query.trim();
   const params = new URLSearchParams();
-  if (value) params.set("q", value);
+  // Longer text is never put in a link (it would land in browser history, logs and referrers).
+  if (value && !isLongText(value)) params.set("q", value);
   params.set("dir", direction);
   return `/zomitranslate?${params.toString()}`;
 }
