@@ -614,3 +614,7 @@ Findings and open questions:
 4. Idempotency outcomes are kept as long as the table (no expiry). Retention is a later operations decision.
 
 Not done: frontend, session/BFF (RC-4), diff view and keyboard flows (RC-5), hardening and independent security review (RC-6), real data (RC-7).
+
+### 19.10 RC-5a: approval-currency filter (built)
+
+`GET /senses` and `POST /senses/search` accept `approval_currency=current|stale|unrecorded|none`, closing the gap noted in section 19.9: the Stale badge could be seen but not filtered. It needs no stored column. Only senses whose **latest approval record approves them** can be current, stale or unrecorded, and that set is the owner's decisions, not the dictionary, so those senses are read in id order in batches of 200 and kept when their currency matches (the same function that produces the badge, so filter and badge cannot disagree), until a page and one more are found. `none` is plain SQL (no latest approval): a rejection or deferral after an approval means the sense is no longer approved. Cursors bind the currency value like any other filter. If the decision history ever grows large enough for this to be slow, the stored-column design is the next step; it would have to be maintained in the same transaction as every write, including entry edits and the legacy tools, which is why it was not taken first.
