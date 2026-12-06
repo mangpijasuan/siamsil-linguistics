@@ -525,14 +525,13 @@ html[data-bible-theme="dark"] .sb-sheet :is(.sb-book-en,.sb-version-lang,.sb-ver
 html[data-bible-theme="dark"] .sb-sheet .sb-version:hover:not(.is-unavailable) { background: #1D3A63; }
 html[data-bible-theme="dark"] .sb-sheet .sb-check { color: #D4AF37; }
 @media (min-width: 1024px) {
-  html body:has(.sb-root) .shell-topbar .shell-topbar-search { right: calc(var(--st-gutter) + 180px) !important; width: min(300px, max(150px, calc(100vw - 810px))) !important; }
   body:has(.sb-root) .shell-account-actions { flex-shrink: 0; }
 }
 @media (min-width: 768px) and (max-width: 1023px) {
   html body:has(.sb-root) .shell-topbar .shell-topbar-search { display: none !important; }
 }
 @media (max-width: 390px) {
-  body:has(.sb-root) .shell-topbar .literature-lockup { --literature-type-size: 23px; --literature-emblem-size: 18px; }
+  body:has(.sb-root) .shell-topbar .literature-lockup { --literature-type-size: 19px; --literature-emblem-size: 16px; }
 }
 
 .sb-fieldset { border: 0; margin: 0; padding: 0; }
